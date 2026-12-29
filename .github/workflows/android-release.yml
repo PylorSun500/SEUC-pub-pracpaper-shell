@@ -58,7 +58,10 @@ jobs:
           java-version: 21
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          # v3 defaults to the removed SDK package "tools", which makes sdkmanager exit 1.
+          packages: platform-tools
 
       - name: Install dependencies
         run: npm ci
