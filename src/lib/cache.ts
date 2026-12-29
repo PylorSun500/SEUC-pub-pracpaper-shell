@@ -14,7 +14,7 @@ function openDb(): Promise<IDBDatabase> {
       }
     }
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('无法打开本地缓存'))
+    request.onerror = () => reject(request.error ?? new Error('无法读取题目'))
   })
 }
 
@@ -25,7 +25,7 @@ function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
         const tx = db.transaction(STORE, mode)
         const request = run(tx.objectStore(STORE))
         request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error ?? new Error('缓存读写失败'))
+        request.onerror = () => reject(request.error ?? new Error('无法读取题目'))
       }),
   )
 }

@@ -17,6 +17,8 @@ export type IconName =
   | 'moon'
   | 'eye'
   | 'eye-off'
+  | 'lock'
+  | 'external'
 
 type Props = {
   name: IconName
@@ -150,6 +152,20 @@ function iconPath(name: IconName, solid: boolean): ReactNode {
           <path d="M9.2 9.4A3.2 3.2 0 0 0 12 15.2c.6 0 1.2-.2 1.7-.5" {...STROKE} />
           <path d="M6.2 7.4C4.4 8.8 3.5 12 3.5 12S6.8 17.2 12 17.2c1.5 0 2.8-.4 4-1" {...STROKE} />
           <path d="M10.2 6.9A8 8 0 0 1 12 6.8c5.2 0 8.5 5.2 8.5 5.2a14 14 0 0 1-2.2 2.7" {...STROKE} />
+        </>
+      )
+    case 'lock':
+      return (
+        <>
+          <rect x="6.2" y="10.4" width="11.6" height="8.4" rx="1.8" {...STROKE} />
+          <path d="M8.6 10.4V8.2a3.4 3.4 0 0 1 6.8 0v2.2" {...STROKE} />
+        </>
+      )
+    case 'external':
+      return (
+        <>
+          <path d="M10 6.5H7.2A1.7 1.7 0 0 0 5.5 8.2v8.6A1.7 1.7 0 0 0 7.2 18.5h8.6a1.7 1.7 0 0 0 1.7-1.7V14" {...STROKE} />
+          <path d="M13 5.5h5.5V11M18.2 5.8 11 13" {...STROKE} />
         </>
       )
   }

@@ -115,7 +115,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
         if (!parsed || !caseGroup) {
           warnings.push({
             filePath,
-            message: `无法识别操作题小题标题：${trimmed}`,
+            message: `无法识别小题 ${trimmed}`,
           })
           continue
         }
@@ -149,7 +149,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
         if (!parsed) {
           warnings.push({
             filePath,
-            message: `无法识别题目标题：${trimmed}`,
+            message: `无法识别题目 ${trimmed}`,
           })
           continue
         }
@@ -214,7 +214,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
     if (!found) {
       warnings.push({
         filePath,
-        message: `题目 ${question.answerKey} 在参考答案表中缺失`,
+        message: `缺少答案 ${question.answerKey}`,
       })
       continue
     }
@@ -230,7 +230,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
     if (!usedKeys.has(key)) {
       warnings.push({
         filePath,
-        message: `参考答案 ${key} 找不到对应题目`,
+        message: `多余答案 ${key}`,
       })
     }
   }

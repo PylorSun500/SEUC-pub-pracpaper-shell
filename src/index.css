@@ -93,8 +93,20 @@ h3 { font-size: 0.95rem; }
   padding: 0;
 }
 .brand span { display: block; font-size: 1.15rem; font-weight: 700; }
-.brand small, .hint, .lede, .eyebrow, .meta, .rail-meta { color: var(--muted); }
-.hint, .lede, .meta, .rail-meta { font-size: 0.86rem; }
+.brand small, .hint, .lede, .eyebrow, .meta, .rail-meta, .icon-line { color: var(--muted); }
+.hint, .lede, .meta, .rail-meta, .icon-line { font-size: 0.86rem; }
+.icon-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon-line a { color: var(--accent); }
+.meta-row, .stat-split, .rail-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
 .eyebrow { font-size: 0.78rem; letter-spacing: 0.06em; }
 
 .page, .stack { display: grid; gap: 14px; }
@@ -337,8 +349,15 @@ input, select, textarea {
   background: var(--card);
 }
 .token-field { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.guide { background: var(--fill); border-radius: 12px; padding: 12px; }
-.guide ol { margin: 8px 0 0; padding-left: 18px; }
+.guide { background: var(--fill); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.guide a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 650;
+}
 .warn-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .warn-list li { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }

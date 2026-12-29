@@ -54,18 +54,18 @@ export function SettingsModal({
         onClick={(event) => event.stopPropagation()}
       >
         <header className="modal-head">
-          <h2 id="settings-title">设置</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭设置">
+          <h2 id="settings-title">连接题库</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭连接题库">
             <Icon name="close" size={18} />
           </button>
         </header>
 
         <section className="stack">
-          <h3>数据源</h3>
+          <h3>题库来源</h3>
           <div className="segmented">
             {([
-              ['demo', '示例模式'],
-              ['github', 'GitHub 私有题库'],
+              ['demo', '示例'],
+              ['github', 'GitHub'],
             ] as [SourceMode, string][]).map(([value, label]) => (
               <button
                 key={value}
@@ -77,27 +77,20 @@ export function SettingsModal({
               </button>
             ))}
           </div>
-          <p className="hint">示例模式使用内置虚构题目。连接 GitHub 后，题目只在浏览器中读取，不会写进本站文件。</p>
         </section>
 
         <section className="stack">
-          <h3>仓库连接</h3>
+          <h3>仓库</h3>
           <label>
-            <span>
-              仓库所有者 <span className="field-hint">(Owner)</span>
-            </span>
+            仓库所有者
             <input value={draft.repo.owner} onChange={(e) => updateRepo({ owner: e.target.value })} />
           </label>
           <label>
-            <span>
-              仓库名 <span className="field-hint">(Repo)</span>
-            </span>
+            仓库名
             <input value={draft.repo.repo} onChange={(e) => updateRepo({ repo: e.target.value })} />
           </label>
           <label>
-            <span>
-              分支 <span className="field-hint">(Branch)</span>
-            </span>
+            分支
             <input value={draft.repo.branch} onChange={(e) => updateRepo({ branch: e.target.value })} />
           </label>
           <label>
@@ -105,14 +98,12 @@ export function SettingsModal({
             <input value={draft.repo.basePath} onChange={(e) => updateRepo({ basePath: e.target.value })} />
           </label>
           <label>
-            <span>
-              个人访问令牌 <span className="field-hint">(Fine-grained PAT)</span>
-            </span>
+            访问令牌
             <div className="token-field">
               <input
                 type={showToken ? 'text' : 'password'}
                 autoComplete="off"
-                placeholder="粘贴 Fine-grained PAT"
+                placeholder="粘贴令牌"
                 value={draft.repo.token}
                 onChange={(e) => updateRepo({ token: e.target.value })}
               />
@@ -126,32 +117,32 @@ export function SettingsModal({
               </button>
             </div>
           </label>
-          <p className="hint">仅保存在本机浏览器</p>
+          <p className="icon-line">
+            <Icon name="lock" size={16} />
+            仅存于本设备
+          </p>
           <div className="row wrap">
             <button type="button" className="ghost" onClick={onClearToken}>
               清除令牌
             </button>
             <button type="button" className="ghost" onClick={onClearCache}>
-              清空题目缓存
+              清除已读题目
             </button>
           </div>
           <div className="guide">
-            <h3>令牌设置说明</h3>
-            <ol>
-              <li>打开 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens。</li>
-              <li>
-                只授权仓库 <code>{draft.repo.owner}/{draft.repo.repo}</code>。
-              </li>
-              <li>
-                权限仅勾选 <strong>Contents: Read-only</strong>。
-              </li>
-              <li>生成后粘贴到上方。令牌只存在本机 localStorage，请求只发往 api.github.com。</li>
-            </ol>
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
+              <Icon name="external" size={16} />
+              创建只读令牌
+            </a>
+            <p className="icon-line">
+              <Icon name="check-list" size={16} />
+              仓库只读
+            </p>
           </div>
         </section>
 
         <section className="stack">
-          <h3>练习偏好</h3>
+          <h3>练习</h3>
           <label>
             外观
             <select
@@ -176,13 +167,13 @@ export function SettingsModal({
         </section>
 
         <section className="stack">
-          <h3>本地进度</h3>
+          <h3>进度</h3>
           <div className="row wrap">
             <button type="button" className="ghost" onClick={onExport}>
-              导出 JSON
+              导出进度
             </button>
             <label className="ghost file-btn">
-              导入 JSON
+              导入进度
               <input
                 type="file"
                 accept="application/json"
@@ -195,7 +186,10 @@ export function SettingsModal({
               />
             </label>
           </div>
-          <p className="hint">导出文件不含令牌，便于在其他设备恢复错题、收藏和作答记录。</p>
+          <p className="icon-line">
+            <Icon name="cross" size={16} />
+            导入会覆盖当前进度
+          </p>
         </section>
 
         <footer className="modal-foot">
@@ -210,7 +204,7 @@ export function SettingsModal({
               onClose()
             }}
           >
-            保存并同步
+            保存
           </button>
         </footer>
       </div>

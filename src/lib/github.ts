@@ -43,20 +43,20 @@ async function githubFetch<T>(url: string, token: string): Promise<T> {
   try {
     response = await fetch(url, { headers: headers(token) })
   } catch {
-    throw new GitHubError('无法连接 GitHub，请检查网络后重试。', 0)
+    throw new GitHubError('无法连接 GitHub', 0)
   }
 
   if (response.status === 401) {
-    throw new GitHubError('Token 无效或已过期，请在设置中重新填写。', 401)
+    throw new GitHubError('令牌无效', 401)
   }
   if (response.status === 403) {
-    throw new GitHubError('GitHub 拒绝访问。请确认 Token 具有该仓库 Contents 只读权限，或稍后再试。', 403)
+    throw new GitHubError('需要仓库只读权限', 403)
   }
   if (response.status === 404) {
-    throw new GitHubError('找不到仓库、分支或文件。请检查 Owner / Repo / Branch / 路径。', 404)
+    throw new GitHubError('找不到仓库', 404)
   }
   if (!response.ok) {
-    throw new GitHubError(`GitHub 请求失败（${response.status}）。`, response.status)
+    throw new GitHubError('请求失败', response.status)
   }
   return (await response.json()) as T
 }
@@ -107,7 +107,7 @@ export async function fetchBlobText(settings: RepoSettings, sha: string): Promis
     settings.token,
   )
   if (blob.encoding !== 'base64') {
-    throw new GitHubError('GitHub 返回了无法识别的文件编码。', 500)
+    throw new GitHubError('文件无法读取', 500)
   }
   return decodeGithubBase64(blob.content)
 }

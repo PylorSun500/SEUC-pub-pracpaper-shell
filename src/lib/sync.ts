@@ -20,10 +20,10 @@ export async function syncQuestionBank(
   options: { force?: boolean; onProgress?: (message: string) => void } = {},
 ): Promise<SyncResult> {
   if (!settings.token.trim()) {
-    throw new Error('请先在设置中填写 GitHub Personal Access Token。')
+    throw new Error('填写访问令牌')
   }
 
-  options.onProgress?.('正在读取仓库目录…')
+  options.onProgress?.('正在读取目录')
   const listing = await listMarkdownFiles(settings)
   const keep = new Set(listing.files.map((file) => file.relativePath))
   const existing = await readAllCachedFiles()
@@ -33,10 +33,9 @@ export async function syncQuestionBank(
   }
 
   const parsedFiles: ParsedFile[] = []
-  let fetched = 0
 
   for (const [index, file] of listing.files.entries()) {
-    options.onProgress?.(`正在同步 ${index + 1} / ${listing.files.length}：${file.relativePath}`)
+    options.onProgress?.(`正在读取 ${index + 1} / ${listing.files.length}`)
     const cached = options.force ? undefined : await readCachedFile(file.relativePath)
     if (cached && cached.sha === file.sha) {
       parsedFiles.push(cached.parsed)
@@ -53,13 +52,10 @@ export async function syncQuestionBank(
     }
     await writeCachedFile(record)
     parsedFiles.push(parsed)
-    fetched += 1
   }
 
   parsedFiles.sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'))
   const questionCount = parsedFiles.reduce((sum, file) => sum + file.questions.length, 0)
-  const truncatedNote = listing.truncated ? ' 目录结果被 GitHub 截断，部分文件可能未列出。' : ''
-
   return {
     files: parsedFiles,
     meta: {
@@ -67,7 +63,7 @@ export async function syncQuestionBank(
       fileCount: parsedFiles.length,
       questionCount,
       status: 'idle',
-      message: `已同步 ${parsedFiles.length} 个文件、${questionCount} 道题，本次新拉取 ${fetched} 个文件。${truncatedNote}`,
+      message: listing.truncated ? '部分文件未列出' : '',
     },
   }
 }

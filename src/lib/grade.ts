@@ -14,7 +14,7 @@ export type GradeResult = {
 export function gradeQuestion(question: Question, given: string): GradeResult {
   const expected = question.answer ?? ''
   if (!expected) {
-    return { correct: false, detail: '本题暂无标准答案，请对照解析后自行判断。' }
+    return { correct: false, detail: '没有标准答案' }
   }
 
   if (question.type === 'single' || (question.type === 'practical' && question.practicalMode === 'choice')) {
