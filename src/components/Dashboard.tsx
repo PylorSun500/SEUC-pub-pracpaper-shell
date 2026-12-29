@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  collectQuestionTags,
-  countTreeNodes,
-  filterTreeForSearch,
-  type ChapterTreeNode,
-} from '../lib/chapterTree'
+import { countTreeNodes, filterTreeForSearch, type ChapterTreeNode } from '../lib/chapterTree'
+import type { SubjectId } from '../lib/subjects'
 import type {
   AppSettings,
   PracticeMode,
@@ -24,14 +20,13 @@ type Props = {
   progress: ProgressState
   sync: SyncMeta
   warningsCount: number
+  subject: SubjectId
   selectedTypes: QuestionType[]
   statusFilter: StatusFilter
   selectedSections: string[]
-  selectedTags: string[]
   chapterTree: ChapterTreeNode[]
   expandedIds: string[]
   onToggleType: (type: QuestionType) => void
-  onToggleTag: (tag: string) => void
   onStatusFilter: (status: StatusFilter) => void
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
@@ -74,14 +69,13 @@ export function Dashboard({
   progress,
   sync,
   warningsCount,
+  subject,
   selectedTypes,
   statusFilter,
   selectedSections,
-  selectedTags,
   chapterTree,
   expandedIds,
   onToggleType,
-  onToggleTag,
   onStatusFilter,
   onToggleSelect,
   onToggleExpand,
@@ -96,8 +90,8 @@ export function Dashboard({
   const [mode, setMode] = useState<PracticeMode>('sequential')
   const [query, setQuery] = useState('')
   const overall = statsFor(questions, progress)
-  const tags = useMemo(() => collectQuestionTags(questions), [questions])
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
+  const showTypeFilters = subject !== 'english'
   const searching = query.trim().length > 0
   const searchResult = useMemo(
     () => (searching ? filterTreeForSearch(chapterTree, query) : null),
@@ -151,18 +145,20 @@ export function Dashboard({
 
       <section className="card filter-card">
         <h2>筛选</h2>
-        <div className="chip-row">
-          {TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className={selectedTypes.includes(type) ? 'chip active' : 'chip'}
-              onClick={() => onToggleType(type)}
-            >
-              {TYPE_LABEL[type]}
-            </button>
-          ))}
-        </div>
+        {showTypeFilters ? (
+          <div className="chip-row">
+            {TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={selectedTypes.includes(type) ? 'chip active' : 'chip'}
+                onClick={() => onToggleType(type)}
+              >
+                {TYPE_LABEL[type]}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="chip-row">
           {STATUSES.map((item) => (
             <button
@@ -175,20 +171,6 @@ export function Dashboard({
             </button>
           ))}
         </div>
-        {tags.length > 0 ? (
-          <div className="chip-row">
-            {tags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className={selectedTags.includes(tag) ? 'chip active' : 'chip'}
-                onClick={() => onToggleTag(tag)}
-              >
-                {tag}
-              </button>
-            ))}
-          </div>
-        ) : null}
       </section>
 
       <section className="card sync-card">
