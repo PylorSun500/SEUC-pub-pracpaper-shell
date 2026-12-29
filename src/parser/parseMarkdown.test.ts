@@ -254,8 +254,8 @@ describe('english parser', () => {
     expect(parsed.questions).toHaveLength(2)
     expect(parsed.questions[0]?.answerKey).toBe('20261205-04')
     expect(parsed.questions[0]?.stem).toContain('May I use your MP4')
-    expect(parsed.questions[0]?.tag).toBe('1.4.1')
-    expect(parsed.questions[1]?.tag).toBe('2.1.2')
+    expect(parsed.questions[0]?.tag).toBe('1.4.1 情景交际')
+    expect(parsed.questions[1]?.tag).toBe('2.1.2 动词短语')
     expect(parsed.warnings).toHaveLength(0)
   })
 
@@ -264,13 +264,14 @@ describe('english parser', () => {
     expect(parsed.questions).toHaveLength(2)
     expect(parsed.questions[0]?.answer).toBe('B')
     expect(parsed.questions[1]?.answer).toBe('C')
-    expect(parsed.questions[0]?.tag).toBe('1.2.1')
+    expect(parsed.questions[0]?.tag).toBe('1.2.1 介词')
     expect(parsed.warnings).toHaveLength(0)
   })
 
   it('extracts dotted explanation tags', () => {
-    expect(extractExplanationTag('1.4.1 实义动词。')).toBe('1.4.1')
-    expect(extractExplanationTag('2.5.1 虚拟条件句（混合虚拟）。')).toBe('2.5.1')
+    expect(extractExplanationTag('1.4.1 实义动词。')).toBe('1.4.1 实义动词')
+    expect(extractExplanationTag('2.5.1 虚拟条件句（混合虚拟）。')).toBe('2.5.1 虚拟条件句（混合虚拟）')
+    expect(extractExplanationTag('1.4.1 实义动词')).toBe('1.4.1 实义动词')
   })
 })
 

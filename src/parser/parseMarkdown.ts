@@ -20,7 +20,7 @@ const QUESTION_HEAD = /^(\d+)\s*[\.、．:：]\s*(.*)$/
 const RECORD_HEAD = /^(\d{8}[A-Z]?-\d+)[\s\u3000]+(.*)$/
 const GROUP_HEAD = /^[（(]\s*([^）)]+)\s*[）)]\s*$/
 const BLANK_MARK = /_{2,}|＿{2,}|□{2,}/g
-const TAG_PREFIX = /^(\d+(?:\.\d+)+)\s+/
+const TAG_PREFIX = /^(\d+(?:\.\d+)+)(?:\s+([^。]*))?/
 
 type SectionKind = QuestionType | 'answers' | 'other'
 
@@ -48,8 +48,12 @@ export function classifySection(heading: string): SectionKind {
 }
 
 export function extractExplanationTag(explanation?: string): string | undefined {
-  const match = explanation?.trim().match(TAG_PREFIX)
-  return match?.[1]
+  const text = explanation?.trim()
+  if (!text) return undefined
+  const match = text.match(TAG_PREFIX)
+  if (!match?.[1]) return undefined
+  const name = match[2]?.trim()
+  return name ? `${match[1]} ${name}` : match[1]
 }
 
 function parseQuestionHead(text: string): { number: number; answerKey?: string; stem: string } | null {

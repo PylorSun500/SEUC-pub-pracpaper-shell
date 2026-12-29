@@ -89,14 +89,30 @@ describe('buildChapterTree', () => {
     expect(tree[0]?.filePaths).toHaveLength(2)
   })
 
-  it('keeps english topic files as leaves instead of tag nodes', () => {
-    const parsed = parseMarkdownFile(ENGLISH_DEMO_FILES[0]!.path, ENGLISH_DEMO_FILES[0]!.content)
-    const tree = buildChapterTree([parsed])
-    expect(tree[0]?.name).toBe('markdown')
-    const fileNode = tree[0]?.children[0]?.children[0]
-    expect(fileNode?.kind).toBe('file')
-    expect(fileNode?.children).toEqual([])
-    expect(collectQuestionTags(parsed.questions)).toEqual(['1.4.1', '2.1.2'])
+  it('hoists markdown and collapses same-name topic files to leaves', () => {
+    const topic = parseMarkdownFile(ENGLISH_DEMO_FILES[0]!.path, ENGLISH_DEMO_FILES[0]!.content)
+    const paper = parseMarkdownFile(ENGLISH_DEMO_FILES[1]!.path, ENGLISH_DEMO_FILES[1]!.content)
+    const tree = buildChapterTree([topic, paper])
+    expect(tree.map((node) => node.name)).toEqual(['时态（示例）', '专项卷'])
+    expect(tree[1]?.kind).toBe('folder')
+    expect(tree[1]?.children.map((node) => node.name)).toEqual(['专项卷一（示例）'])
+    expect(tree[0]?.kind).toBe('file')
+    expect(tree[0]?.children).toEqual([])
+    expect(tree[0]?.path).toBe('markdown/时态/时态.md')
+    expect(collectQuestionTags([...topic.questions, ...paper.questions])).toEqual([
+      '1.2.1 介词',
+      '1.3.4 非谓语',
+      '1.4.1 情景交际',
+      '2.1.2 动词短语',
+    ])
+  })
+
+  it('collapses a folder whose only file shares its name', () => {
+    const tree = buildChapterTree([file('1.3 代词/1.3 代词.md', '1.3 代词', 2)])
+    expect(tree).toHaveLength(1)
+    expect(tree[0]?.kind).toBe('file')
+    expect(tree[0]?.name).toBe('1.3 代词')
+    expect(tree[0]?.children).toEqual([])
   })
 
   it('places root files as top-level leaves', () => {
@@ -153,13 +169,14 @@ describe('pruneTreePrefs', () => {
 
 describe('tag filtering', () => {
   it('keeps untagged questions when no tag is selected and filters by selected tags', () => {
-    const tagged = { tag: '1.4.1' } as Question
+    const tagged = { tag: '1.4.1 实义动词' } as Question
     const plain = { tag: undefined } as Question
     expect(questionMatchesTags(tagged, [])).toBe(true)
     expect(questionMatchesTags(plain, [])).toBe(true)
+    expect(questionMatchesTags(tagged, ['1.4.1 实义动词'])).toBe(true)
     expect(questionMatchesTags(tagged, ['1.4.1'])).toBe(true)
-    expect(questionMatchesTags(tagged, ['2.1.2'])).toBe(false)
-    expect(questionMatchesTags(plain, ['1.4.1'])).toBe(false)
+    expect(questionMatchesTags(tagged, ['2.1.2 动词短语'])).toBe(false)
+    expect(questionMatchesTags(plain, ['1.4.1 实义动词'])).toBe(false)
   })
 })
 
