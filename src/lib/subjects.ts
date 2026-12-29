@@ -1,4 +1,6 @@
-export type SubjectId = 'it' | 'english'
+import type { QuestionType } from '../types'
+
+export type SubjectId = 'it' | 'english' | 'politics'
 
 export type SubjectRepo = {
   owner: string
@@ -14,6 +16,8 @@ export type SubjectDefinition = {
   label: string
   defaults: SubjectRepo
 }
+
+const ALL_TYPES: QuestionType[] = ['single', 'multiple', 'judge', 'fill', 'practical']
 
 export const SUBJECTS: SubjectDefinition[] = [
   {
@@ -40,6 +44,18 @@ export const SUBJECTS: SubjectDefinition[] = [
       treeRoot: '-1x英语错题',
     },
   },
+  {
+    id: 'politics',
+    label: '政治',
+    defaults: {
+      owner: 'PylorSun500',
+      repo: 'note-pol-2027',
+      branch: 'master',
+      includes: ['-1x政治题库/markdown'],
+      excludes: ['README.md', '考点目录.md', '参考答案'],
+      treeRoot: '-1x政治题库/markdown',
+    },
+  },
 ]
 
 export const DEFAULT_SUBJECT: SubjectId = 'it'
@@ -48,9 +64,21 @@ export function subjectById(id: string): SubjectDefinition {
   return SUBJECTS.find((item) => item.id === id) ?? SUBJECTS[0]!
 }
 
+export function typeFiltersFor(subject: SubjectId): QuestionType[] {
+  if (subject === 'english') return []
+  if (subject === 'politics') return ['single', 'multiple']
+  return ALL_TYPES
+}
+
 export function defaultSubjectRepos(): Record<SubjectId, SubjectRepo> {
-  return {
-    it: { ...SUBJECTS[0]!.defaults, includes: [...SUBJECTS[0]!.defaults.includes], excludes: [...SUBJECTS[0]!.defaults.excludes] },
-    english: { ...SUBJECTS[1]!.defaults, includes: [...SUBJECTS[1]!.defaults.includes], excludes: [...SUBJECTS[1]!.defaults.excludes] },
-  }
+  return Object.fromEntries(
+    SUBJECTS.map((subject) => [
+      subject.id,
+      {
+        ...subject.defaults,
+        includes: [...subject.defaults.includes],
+        excludes: [...subject.defaults.excludes],
+      },
+    ]),
+  ) as Record<SubjectId, SubjectRepo>
 }

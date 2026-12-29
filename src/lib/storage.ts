@@ -122,8 +122,13 @@ export function saveSettings(settings: AppSettings): void {
 }
 
 export function repoForSubject(settings: AppSettings, subject: SubjectId) {
-  const repo = settings.subjects[subject] ?? defaultSubjectRepos()[subject]
-  return { ...repo, token: settings.token }
+  const defaults = defaultSubjectRepos()[subject]
+  const repo = settings.subjects[subject] ?? defaults
+  return {
+    ...repo,
+    branch: repo.branch.trim() || defaults.branch,
+    token: settings.token,
+  }
 }
 
 export function loadProgress(subject: SubjectId): ProgressState {

@@ -31,7 +31,7 @@ import {
   toggleId,
 } from './lib/storage'
 import { AppUpdate } from './native/appUpdate'
-import { SUBJECTS, type SubjectId } from './lib/subjects'
+import { SUBJECTS, typeFiltersFor, type SubjectId } from './lib/subjects'
 import type {
   AppSettings,
   ParsedFile,
@@ -125,7 +125,8 @@ export default function App() {
   const filtered = useMemo(() => {
     return questions.filter((question) => {
       if (!questionSelected(question, prunedTree.selected)) return false
-      if (subject !== 'english' && selectedTypes.length && !selectedTypes.includes(question.type)) return false
+      const activeTypes = selectedTypes.filter((type) => typeFiltersFor(subject).includes(type))
+      if (activeTypes.length && !activeTypes.includes(question.type)) return false
       if (statusFilter === 'unseen' && progress.records[question.id]) return false
       if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
       if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
@@ -178,6 +179,7 @@ export default function App() {
     setProgress(loadProgress(next))
     setSync(loadSyncMeta(next))
     setTreePrefs(loadChapterTreePrefs(next))
+    setSelectedTypes([])
     setStatusFilter('all')
     setView('home')
     setSession(null)
