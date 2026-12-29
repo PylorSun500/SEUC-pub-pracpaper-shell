@@ -1,3 +1,5 @@
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { useEffect, useMemo, useState } from 'react'
 import { Dashboard } from './components/Dashboard'
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer'
@@ -6,6 +8,7 @@ import { Practice } from './components/Practice'
 import { SettingsModal } from './components/SettingsModal'
 import { SubjectMenu } from './components/SubjectMenu'
 import { useTheme } from './hooks/useTheme'
+import { apkAsset, compareVersions, fetchLatestRelease } from './lib/appUpdate'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
 import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
@@ -27,6 +30,7 @@ import {
   saveSyncMeta,
   toggleId,
 } from './lib/storage'
+import { AppUpdate } from './native/appUpdate'
 import { SUBJECTS, type SubjectId } from './lib/subjects'
 import type {
   AppSettings,
@@ -56,6 +60,9 @@ export default function App() {
     loadSettings().source === 'demo' ? loadDemoBank(loadSubjectId()) : [],
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [updateOffer, setUpdateOffer] = useState<{ version: string; url: string } | null>(null)
+  const [updateBusy, setUpdateBusy] = useState(false)
+  const nativeApp = Capacitor.isNativePlatform()
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -130,6 +137,40 @@ export default function App() {
     setToast(message)
     window.setTimeout(() => setToast(''), 2400)
   }
+
+  async function checkForUpdate() {
+    if (!nativeApp) return
+    const release = await fetchLatestRelease()
+    if (!release) return
+    const asset = apkAsset(release)
+    if (!asset) return
+    try {
+      const info = await CapacitorApp.getInfo()
+      if (compareVersions(release.tag_name, info.version) > 0) {
+        setUpdateOffer({ version: release.tag_name.replace(/^v/i, ''), url: asset.browser_download_url })
+      } else {
+        setUpdateOffer(null)
+      }
+    } catch {
+      // Stay quiet when the installed version cannot be read.
+    }
+  }
+
+  async function downloadUpdate() {
+    if (!updateOffer || updateBusy) return
+    setUpdateBusy(true)
+    try {
+      await AppUpdate.installApk({ url: updateOffer.url })
+    } catch {
+      showToast('无法安装')
+    } finally {
+      setUpdateBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    void checkForUpdate()
+  }, [nativeApp])
 
   function switchSubject(next: SubjectId) {
     if (next === subject) return
@@ -211,6 +252,15 @@ export default function App() {
 
   return (
     <div className={`app-shell ${view === 'practice' && session ? 'is-practice' : ''}`}>
+      {updateOffer ? (
+        <div className="update-bar">
+          <span>有新版本 {updateOffer.version}</span>
+          <button type="button" className="primary" disabled={updateBusy} onClick={() => void downloadUpdate()}>
+            {updateBusy ? '下载中' : '下载'}
+          </button>
+        </div>
+      ) : null}
+
       <header className="topbar">
         <button type="button" className="brand" onClick={() => setView('home')}>
           <span>刷题本</span>
@@ -349,6 +399,8 @@ export default function App() {
           link.click()
           URL.revokeObjectURL(url)
         }}
+        showUpdateCheck={nativeApp}
+        onCheckUpdate={() => void checkForUpdate()}
         onImport={(file) => {
           void file.text().then((raw) => {
             try {
