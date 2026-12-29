@@ -272,14 +272,15 @@ export default function App() {
         <div className="row">
           <button type="button" className="ghost" onClick={() => setDiagnosticsOpen(true)}>
             <Icon name="check-list" size={18} />
-            格式{warnings.length ? ` ${warnings.length}` : ''}
+            格式
+            {warnings.length ? <span className="warn-badge">{warnings.length}</span> : null}
           </button>
           <button type="button" className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
           <button type="button" className="ghost" onClick={() => setSettingsOpen(true)}>
             <Icon name="settings" size={18} />
-            连接题库
+            设置
           </button>
         </div>
       </header>
