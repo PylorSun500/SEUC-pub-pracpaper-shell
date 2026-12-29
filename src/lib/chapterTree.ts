@@ -109,6 +109,10 @@ export function folderIds(nodes: ChapterTreeNode[]): string[] {
   return ids
 }
 
+export function topLevelFolderIds(nodes: ChapterTreeNode[]): string[] {
+  return nodes.filter((node) => node.children.length > 0).map((node) => node.id)
+}
+
 export function allFilePaths(nodes: ChapterTreeNode[]): string[] {
   return nodes.flatMap((node) => node.filePaths)
 }
@@ -137,7 +141,7 @@ export function pruneTreePrefs(
   const folders = new Set(folderIds(nodes))
   return {
     selected: selected.filter((path) => paths.has(path)),
-    expanded: (expanded ?? folderIds(nodes)).filter((id) => folders.has(id)),
+    expanded: (expanded ?? topLevelFolderIds(nodes)).filter((id) => folders.has(id)),
   }
 }
 

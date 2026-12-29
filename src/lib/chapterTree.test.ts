@@ -127,4 +127,9 @@ describe('pruneTreePrefs', () => {
       expanded: ['1.章'],
     })
   })
+
+  it('expands only top-level folders by default', () => {
+    const tree = buildChapterTree([file('专题/1.卷一/基础/1.入门.md', '入门')])
+    expect(pruneTreePrefs([], null, tree).expanded).toEqual(['专题'])
+  })
 })

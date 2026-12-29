@@ -79,11 +79,12 @@ export function ChapterTree({
 
   return (
     <div className="chapter-tree" role="tree" aria-label="章节" onKeyDown={onKeyDown}>
-      {visible.map((item) => (
+      {visible.map((item, index) => (
         <TreeRow
           key={item.node.id}
           item={item.node}
           level={item.level}
+          guides={guideFlags(visible, index)}
           active={item.node.id === activeId}
           selected={selected}
           expanded={expanded}
@@ -101,9 +102,26 @@ function treeItemId(id: string) {
   return `chapter-tree-${id.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, '-')}`
 }
 
+function guideFlags(visible: { level: number }[], index: number): boolean[] {
+  const level = visible[index]?.level ?? 1
+  const flags: boolean[] = []
+  for (let depth = 1; depth < level; depth += 1) {
+    let continues = false
+    for (let cursor = index + 1; cursor < visible.length; cursor += 1) {
+      const nextLevel = visible[cursor]?.level ?? 0
+      if (nextLevel <= depth) break
+      continues = true
+      break
+    }
+    flags.push(continues)
+  }
+  return flags
+}
+
 function TreeRow({
   item,
   level,
+  guides,
   active,
   selected,
   expanded,
@@ -114,6 +132,7 @@ function TreeRow({
 }: {
   item: ChapterTreeNode
   level: number
+  guides: boolean[]
   active: boolean
   selected: string[]
   expanded: string[]
@@ -135,11 +154,18 @@ function TreeRow({
       aria-expanded={hasChildren ? isExpanded : undefined}
       aria-selected={state === 'all'}
       tabIndex={active ? 0 : -1}
-      className={`tree-item ${state === 'all' ? 'selected' : ''} ${state === 'some' ? 'partial' : ''}`}
-      style={{ paddingLeft: `${8 + (level - 1) * 14}px` }}
+      className={`tree-item ${hasChildren ? 'parent' : 'leaf'} ${state === 'all' ? 'selected' : ''} ${state === 'some' ? 'partial' : ''}`}
+      style={{ paddingLeft: `${(level - 1) * 16}px` }}
       onFocus={onFocus}
       onClick={() => onToggleSelect(item.filePaths)}
     >
+      {guides.map((continues, depth) => (
+        <span
+          key={depth}
+          className={`tree-guide ${continues ? 'continues' : 'end'}`}
+          style={{ left: `${depth * 16 + 21}px` }}
+        />
+      ))}
       {hasChildren ? (
         <button
           type="button"
@@ -160,14 +186,12 @@ function TreeRow({
         {state === 'all' ? <Icon name="check" size={14} /> : null}
         {state === 'some' ? <span className="tree-check-mix" /> : null}
       </span>
-      <span className="tree-name">
-        <strong>{item.name}</strong>
-        {hasChildren ? <span className="rail-meta">正确率 {stats.accuracy}%</span> : null}
-      </span>
-      <span className="rail-meta rail-meta-row">
-        <span>{stats.total} 题</span>
+      <span className="tree-name">{item.name}</span>
+      <span className="tree-meta">
+        {stats.practiced > 0 ? <span>{stats.accuracy}%</span> : null}
+        <span>{stats.total}题</span>
         <span>
-          {stats.practiced}/{stats.total} 已练
+          {stats.practiced}/{stats.total}
         </span>
       </span>
     </div>
