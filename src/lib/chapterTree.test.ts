@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import type { ParsedFile, Question } from '../types'
+import {
+  buildChapterTree,
+  compareNaturalName,
+  countTreeNodes,
+  filterTreeForSearch,
+  folderIds,
+  highlightMatch,
+  nodeSelection,
+  pruneTreePrefs,
+  toggleNodeSelection,
+  visibleTreeItems,
+} from './chapterTree'
+
+function file(path: string, title: string, count = 1): ParsedFile {
+  const questions: Question[] = Array.from({ length: count }, (_, index) => ({
+    id: `${path}::选${index + 1}`,
+    filePath: path,
+    chapter: 'x',
+    section: title,
+    sectionTitle: title,
+    type: 'single',
+    number: index + 1,
+    answerKey: `选${index + 1}`,
+    stem: '题',
+    options: [],
+    blanks: 0,
+    steps: [],
+  }))
+  return {
+    path,
+    chapter: 'x',
+    section: title,
+    title,
+    questions,
+    warnings: [],
+  }
+}
+
+describe('compareNaturalName', () => {
+  it('sorts by leading number before locale text', () => {
+    const names = ['必刷2000题', '10.网络', '2.操作系统', '1.计算机基础知识']
+    expect([...names].sort(compareNaturalName)).toEqual([
+      '1.计算机基础知识',
+      '2.操作系统',
+      '10.网络',
+      '必刷2000题',
+    ])
+  })
+})
+
+describe('buildChapterTree', () => {
+  it('builds folder and file levels from paths without hardcoded names', () => {
+    const tree = buildChapterTree([
+      file('2.操作系统/1.掌握操作系统.md', '掌握操作系统', 2),
+      file('1.计算机基础知识/2.系统组成.md', '系统组成', 3),
+      file('1.计算机基础知识/1.掌握计算机.md', '掌握计算机', 4),
+      file('必刷2000题/2.进制及进制转换.md', '进制及进制转换', 1),
+    ])
+
+    expect(tree.map((node) => node.name)).toEqual(['1.计算机基础知识', '2.操作系统', '必刷2000题'])
+    expect(tree[0]?.children.map((node) => node.id)).toEqual([
+      '1.计算机基础知识/1.掌握计算机.md',
+      '1.计算机基础知识/2.系统组成.md',
+    ])
+    expect(tree[0]?.filePaths).toEqual([
+      '1.计算机基础知识/1.掌握计算机.md',
+      '1.计算机基础知识/2.系统组成.md',
+    ])
+    expect(tree[0]?.questions).toHaveLength(7)
+    expect(folderIds(tree)).toEqual(['1.计算机基础知识', '2.操作系统', '必刷2000题'])
+  })
+
+  it('keeps nesting when folders go deeper than two levels', () => {
+    const tree = buildChapterTree([
+      file('专题/1.卷一/基础/1.入门.md', '入门', 2),
+      file('专题/2.卷二/1.提高.md', '提高', 1),
+    ])
+    expect(tree).toHaveLength(1)
+    expect(tree[0]?.name).toBe('专题')
+    expect(tree[0]?.children.map((node) => node.name)).toEqual(['1.卷一', '2.卷二'])
+    expect(tree[0]?.children[0]?.children[0]?.name).toBe('基础')
+    expect(tree[0]?.children[0]?.children[0]?.children[0]?.path).toBe('专题/1.卷一/基础/1.入门.md')
+    expect(tree[0]?.filePaths).toHaveLength(2)
+  })
+
+  it('places root files as top-level leaves', () => {
+    const tree = buildChapterTree([file('独立练习.md', '独立练习', 2)])
+    expect(tree).toHaveLength(1)
+    expect(tree[0]?.kind).toBe('file')
+    expect(tree[0]?.path).toBe('独立练习.md')
+  })
+})
+
+describe('tree selection', () => {
+  const paths = ['a.md', 'b.md', 'c.md']
+
+  it('reports none, some, and all', () => {
+    expect(nodeSelection([], paths)).toBe('none')
+    expect(nodeSelection(['b.md'], paths)).toBe('some')
+    expect(nodeSelection(paths, paths)).toBe('all')
+  })
+
+  it('selects all descendants, then clears them when already complete', () => {
+    expect(toggleNodeSelection(['b.md'], paths).sort()).toEqual(paths)
+    expect(toggleNodeSelection(paths, paths)).toEqual([])
+  })
+})
+
+describe('visibleTreeItems', () => {
+  it('hides children of collapsed folders', () => {
+    const tree = buildChapterTree([
+      file('1.章/1.节.md', '节'),
+      file('2.章/1.节.md', '节'),
+    ])
+    expect(visibleTreeItems(tree, ['1.章']).map((item) => item.node.id)).toEqual([
+      '1.章',
+      '1.章/1.节.md',
+      '2.章',
+    ])
+  })
+})
+
+describe('pruneTreePrefs', () => {
+  it('drops missing paths and defaults expansion when unset', () => {
+    const tree = buildChapterTree([file('1.章/1.节.md', '节')])
+    expect(pruneTreePrefs(['gone.md', '1.章/1.节.md'], null, tree)).toEqual({
+      selected: ['1.章/1.节.md'],
+      expanded: ['1.章'],
+    })
+  })
+
+  it('expands only top-level folders by default', () => {
+    const tree = buildChapterTree([file('专题/1.卷一/基础/1.入门.md', '入门')])
+    expect(pruneTreePrefs([], null, tree).expanded).toEqual(['专题'])
+  })
+})
+
+describe('tree search', () => {
+  it('keeps matching nodes with ancestors and highlights the query', () => {
+    const tree = buildChapterTree([
+      file('示例章节/1.综合练习.md', '综合练习'),
+      file('示例章节/2.判断补充.md', '判断补充'),
+      file('2.示例进阶/1.基础/1.补充练习.md', '补充练习'),
+    ])
+    expect(countTreeNodes(tree)).toBe(6)
+    const result = filterTreeForSearch(tree, '综合')
+    expect(result.matchIds).toEqual(['示例章节/1.综合练习.md'])
+    expect(result.expanded).toEqual(['示例章节'])
+    expect(result.nodes.map((node) => node.name)).toEqual(['示例章节'])
+    expect(result.nodes[0]?.children.map((node) => node.name)).toEqual(['综合练习'])
+    expect(highlightMatch('综合练习', '综合')).toEqual([
+      { text: '综合', match: true },
+      { text: '练习', match: false },
+    ])
+  })
+
+  it('returns no nodes when nothing matches', () => {
+    const tree = buildChapterTree([file('示例章节/1.综合练习.md', '综合练习')])
+    expect(filterTreeForSearch(tree, '不存在').nodes).toEqual([])
+  })
+})

@@ -6,15 +6,18 @@ import { Practice } from './components/Practice'
 import { SettingsModal } from './components/SettingsModal'
 import { useTheme } from './hooks/useTheme'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
+import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
 import {
   EMPTY_SYNC,
   exportBackup,
   importBackup,
+  loadChapterTreePrefs,
   loadProgress,
   loadSettings,
   loadSyncMeta,
+  saveChapterTreePrefs,
   saveProgress,
   saveSettings,
   saveSyncMeta,
@@ -44,7 +47,7 @@ export default function App() {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [selectedSections, setSelectedSections] = useState<string[]>([])
+  const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs())
   const [view, setView] = useState<View>('home')
   const [session, setSession] = useState<{ questions: Question[]; mode: PracticeMode } | null>(null)
   const [toast, setToast] = useState('')
@@ -82,21 +85,30 @@ export default function App() {
   }, [settings.source])
 
   const questions = useMemo(() => flattenQuestions(files), [files])
+  const chapterTree = useMemo(() => buildChapterTree(files), [files])
+  const prunedTree = useMemo(
+    () => pruneTreePrefs(treePrefs.selected, treePrefs.expanded, chapterTree),
+    [treePrefs, chapterTree],
+  )
   const warnings = useMemo(() => collectBankWarnings(files), [files])
+
+  useEffect(() => {
+    saveChapterTreePrefs({ selected: prunedTree.selected, expanded: prunedTree.expanded })
+  }, [prunedTree])
   const dark =
     settings.theme === 'dark' ||
     (settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   const filtered = useMemo(() => {
     return questions.filter((question) => {
-      if (selectedSections.length && !selectedSections.includes(question.filePath)) return false
+      if (prunedTree.selected.length && !prunedTree.selected.includes(question.filePath)) return false
       if (selectedTypes.length && !selectedTypes.includes(question.type)) return false
       if (statusFilter === 'unseen' && progress.records[question.id]) return false
       if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
       if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
       return true
     })
-  }, [questions, selectedSections, selectedTypes, statusFilter, progress])
+  }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress])
 
   function showToast(message: string) {
     setToast(message)
@@ -178,7 +190,6 @@ export default function App() {
 
       {view === 'home' || !session ? (
         <Dashboard
-          files={files}
           questions={questions}
           settings={settings}
           progress={progress}
@@ -186,21 +197,31 @@ export default function App() {
           warningsCount={warnings.length}
           selectedTypes={selectedTypes}
           statusFilter={statusFilter}
-          selectedSections={selectedSections}
+          selectedSections={prunedTree.selected}
+          chapterTree={chapterTree}
+          expandedIds={prunedTree.expanded}
           onToggleType={(type) =>
             setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
           }
           onStatusFilter={setStatusFilter}
-          onToggleSection={(path) =>
-            setSelectedSections((prev) => (prev.includes(path) ? prev.filter((item) => item !== path) : [...prev, path]))
+          onToggleSelect={(filePaths) =>
+            setTreePrefs((prev) => ({
+              ...prev,
+              selected: toggleNodeSelection(prev.selected, filePaths),
+            }))
           }
-          onSelectChapter={(_chapter, paths) => {
-            setSelectedSections((prev) => {
-              const allOn = paths.every((path) => prev.includes(path))
-              if (allOn) return prev.filter((path) => !paths.includes(path))
-              return [...new Set([...prev, ...paths])]
+          onToggleExpand={(id) =>
+            setTreePrefs((prev) => {
+              const expanded = prunedTree.expanded
+              return {
+                ...prev,
+                expanded: expanded.includes(id) ? expanded.filter((item) => item !== id) : [...expanded, id],
+              }
             })
-          }}
+          }
+          onClearSelection={() => setTreePrefs((prev) => ({ ...prev, selected: [] }))}
+          onExpandAll={() => setTreePrefs((prev) => ({ ...prev, expanded: folderIds(chapterTree) }))}
+          onCollapseAll={() => setTreePrefs((prev) => ({ ...prev, expanded: [] }))}
           onStart={startPractice}
           onSync={(force) => void handleSync(force)}
           onOpenSettings={() => setSettingsOpen(true)}

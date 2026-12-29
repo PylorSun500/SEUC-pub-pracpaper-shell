@@ -172,6 +172,104 @@ h3 { font-size: 0.95rem; }
 
 .rail { display: grid; gap: 8px; }
 .rail-group { display: grid; gap: 6px; }
+.chapter-tree { display: grid; gap: 0; }
+.tree-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 8px 0 0;
+  transition: background-color 180ms var(--ease);
+}
+.tree-item:hover { background: color-mix(in srgb, var(--fill) 80%, transparent); }
+.tree-item.selected {
+  background: var(--accent-soft);
+}
+.tree-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tree-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.tree-guide.end { bottom: 50%; }
+.tree-chevron {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+  transition: transform 180ms var(--ease);
+}
+.tree-chevron.open { transform: rotate(90deg); }
+.tree-chevron.spacer { visibility: hidden; }
+.tree-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  color: var(--accent-ink);
+}
+.tree-check.all, .tree-check.some {
+  background: var(--accent);
+  border-color: transparent;
+}
+.tree-check-mix {
+  width: 8px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--accent-ink);
+}
+.tree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 450;
+}
+.tree-item.parent .tree-name { font-weight: 650; }
+.tree-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.tree-name mark {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.rail-head, .rail-tools, .tree-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rail-head { justify-content: space-between; }
+.rail-scope { color: var(--muted); font-size: 0.86rem; }
+.tree-search input { flex: 1; min-height: 44px; }
+.rail-tools .ghost.compact { min-height: 36px; }
 .rail-row, .rail-section {
   width: 100%;
   text-align: left;
@@ -398,6 +496,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 @media (max-width: 799px) {
   .app-shell { width: min(100% - 16px, 920px); padding-bottom: 24px; }
+  .tree-item { padding-right: 4px; }
+  .tree-meta { gap: 6px; font-size: 0.76rem; }
   .is-practice .topbar { display: none; }
   .practice-page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
   .practice-top { grid-template-columns: auto 1fr auto auto; }
