@@ -253,7 +253,7 @@ export function Practice({
           <Icon name="grid" size={18} />
           题号
         </button>
-        <button type="button" className="ghost compact mobile-settings" onClick={onOpenSettings}>
+        <button type="button" className="ghost mobile-settings" onClick={onOpenSettings}>
           <Icon name="settings" size={18} />
           题库
         </button>

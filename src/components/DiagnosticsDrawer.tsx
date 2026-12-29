@@ -19,8 +19,8 @@ export function DiagnosticsDrawer({ open, warnings, onClose }: Props) {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="overlay overlay-drawer" onClick={onClose} role="presentation">
-      <aside className="drawer" onClick={(event) => event.stopPropagation()}>
+    <div className="overlay overlay-top" onClick={onClose} role="presentation">
+      <aside className="sheet-top" onClick={(event) => event.stopPropagation()}>
         <header className="modal-head">
           <h2>格式问题</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭格式问题">

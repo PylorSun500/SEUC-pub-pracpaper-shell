@@ -203,11 +203,12 @@ export function Dashboard({
           </button>
           <button type="button" className="ghost" onClick={onOpenSettings}>
             <Icon name="settings" size={18} />
-            连接题库
+            设置
           </button>
           <button type="button" className="ghost" onClick={onOpenDiagnostics}>
             <Icon name="check-list" size={18} />
-            查看格式{warningsCount ? ` ${warningsCount}` : ''}
+            查看格式
+            {warningsCount ? <span className="warn-badge">{warningsCount}</span> : null}
           </button>
         </div>
       </section>
