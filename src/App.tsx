@@ -6,7 +6,13 @@ import { Practice } from './components/Practice'
 import { SettingsModal } from './components/SettingsModal'
 import { useTheme } from './hooks/useTheme'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
-import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
+import {
+  buildChapterTree,
+  folderIds,
+  pruneTreePrefs,
+  questionMatchesTags,
+  toggleNodeSelection,
+} from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
 import {
@@ -43,9 +49,7 @@ type View = 'home' | 'practice'
 
 function questionSelected(question: Question, selected: string[]): boolean {
   if (!selected.length) return true
-  if (selected.includes(question.filePath)) return true
-  if (question.tag && selected.includes(`${question.filePath}#${question.tag}`)) return true
-  return false
+  return selected.includes(question.filePath)
 }
 
 export default function App() {
@@ -59,6 +63,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
@@ -119,13 +124,14 @@ export default function App() {
   const filtered = useMemo(() => {
     return questions.filter((question) => {
       if (!questionSelected(question, prunedTree.selected)) return false
+      if (!questionMatchesTags(question, selectedTags)) return false
       if (selectedTypes.length && !selectedTypes.includes(question.type)) return false
       if (statusFilter === 'unseen' && progress.records[question.id]) return false
       if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
       if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
       return true
     })
-  }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress])
+  }, [questions, prunedTree.selected, selectedTags, selectedTypes, statusFilter, progress])
 
   function showToast(message: string) {
     setToast(message)
@@ -139,6 +145,7 @@ export default function App() {
     setSync(loadSyncMeta(next))
     setTreePrefs(loadChapterTreePrefs(next))
     setSelectedTypes([])
+    setSelectedTags([])
     setStatusFilter('all')
     setView('home')
     setSession(null)
@@ -243,10 +250,14 @@ export default function App() {
           selectedTypes={selectedTypes}
           statusFilter={statusFilter}
           selectedSections={prunedTree.selected}
+          selectedTags={selectedTags}
           chapterTree={chapterTree}
           expandedIds={prunedTree.expanded}
           onToggleType={(type) =>
             setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
+          }
+          onToggleTag={(tag) =>
+            setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]))
           }
           onStatusFilter={setStatusFilter}
           onToggleSelect={(filePaths) =>

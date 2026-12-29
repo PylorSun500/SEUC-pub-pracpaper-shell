@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  collectQuestionTags,
   countTreeNodes,
   filterTreeForSearch,
   type ChapterTreeNode,
@@ -26,9 +27,11 @@ type Props = {
   selectedTypes: QuestionType[]
   statusFilter: StatusFilter
   selectedSections: string[]
+  selectedTags: string[]
   chapterTree: ChapterTreeNode[]
   expandedIds: string[]
   onToggleType: (type: QuestionType) => void
+  onToggleTag: (tag: string) => void
   onStatusFilter: (status: StatusFilter) => void
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
@@ -74,9 +77,11 @@ export function Dashboard({
   selectedTypes,
   statusFilter,
   selectedSections,
+  selectedTags,
   chapterTree,
   expandedIds,
   onToggleType,
+  onToggleTag,
   onStatusFilter,
   onToggleSelect,
   onToggleExpand,
@@ -91,6 +96,7 @@ export function Dashboard({
   const [mode, setMode] = useState<PracticeMode>('sequential')
   const [query, setQuery] = useState('')
   const overall = statsFor(questions, progress)
+  const tags = useMemo(() => collectQuestionTags(questions), [questions])
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
   const searching = query.trim().length > 0
   const searchResult = useMemo(
@@ -169,6 +175,20 @@ export function Dashboard({
             </button>
           ))}
         </div>
+        {tags.length > 0 ? (
+          <div className="chip-row">
+            {tags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={selectedTags.includes(tag) ? 'chip active' : 'chip'}
+                onClick={() => onToggleTag(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </section>
 
       <section className="card sync-card">

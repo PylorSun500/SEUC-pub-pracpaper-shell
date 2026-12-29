@@ -4,6 +4,7 @@ import { parseMarkdownFile } from '../parser/parseMarkdown'
 import { ENGLISH_DEMO_FILES } from '../data/englishDemoMarkdown'
 import {
   buildChapterTree,
+  collectQuestionTags,
   compareNaturalName,
   countTreeNodes,
   filterTreeForSearch,
@@ -11,6 +12,7 @@ import {
   highlightMatch,
   nodeSelection,
   pruneTreePrefs,
+  questionMatchesTags,
   toggleNodeSelection,
   visibleTreeItems,
 } from './chapterTree'
@@ -87,12 +89,14 @@ describe('buildChapterTree', () => {
     expect(tree[0]?.filePaths).toHaveLength(2)
   })
 
-  it('adds english explanation tags under the topic file', () => {
+  it('keeps english topic files as leaves instead of tag nodes', () => {
     const parsed = parseMarkdownFile(ENGLISH_DEMO_FILES[0]!.path, ENGLISH_DEMO_FILES[0]!.content)
     const tree = buildChapterTree([parsed])
     expect(tree[0]?.name).toBe('markdown')
     const fileNode = tree[0]?.children[0]?.children[0]
-    expect(fileNode?.children.map((node) => node.name)).toEqual(['1.4.1', '2.1.2'])
+    expect(fileNode?.kind).toBe('file')
+    expect(fileNode?.children).toEqual([])
+    expect(collectQuestionTags(parsed.questions)).toEqual(['1.4.1', '2.1.2'])
   })
 
   it('places root files as top-level leaves', () => {
@@ -144,6 +148,18 @@ describe('pruneTreePrefs', () => {
   it('expands only top-level folders by default', () => {
     const tree = buildChapterTree([file('专题/1.卷一/基础/1.入门.md', '入门')])
     expect(pruneTreePrefs([], null, tree).expanded).toEqual(['专题'])
+  })
+})
+
+describe('tag filtering', () => {
+  it('keeps untagged questions when no tag is selected and filters by selected tags', () => {
+    const tagged = { tag: '1.4.1' } as Question
+    const plain = { tag: undefined } as Question
+    expect(questionMatchesTags(tagged, [])).toBe(true)
+    expect(questionMatchesTags(plain, [])).toBe(true)
+    expect(questionMatchesTags(tagged, ['1.4.1'])).toBe(true)
+    expect(questionMatchesTags(tagged, ['2.1.2'])).toBe(false)
+    expect(questionMatchesTags(plain, ['1.4.1'])).toBe(false)
   })
 })
 
