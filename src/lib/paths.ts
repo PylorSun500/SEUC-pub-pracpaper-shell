@@ -13,14 +13,43 @@ export function isExcludedMarkdownPath(relativePath: string): boolean {
 }
 
 export function filterMarkdownPaths(paths: string[], basePath: string): string[] {
-  const prefix = normalizeBasePath(basePath)
-  const root = prefix ? `${prefix}/` : ''
+  return filterSubjectPaths(paths, [basePath], []).map((path) => {
+    const prefix = normalizeBasePath(basePath)
+    const root = prefix ? `${prefix}/` : ''
+    return root && path.startsWith(root) ? path.slice(root.length) : path
+  })
+}
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  const clean = normalizeBasePath(prefix)
+  if (!clean) return true
+  return path === clean || path.startsWith(`${clean}/`)
+}
+
+function isExcludedByList(path: string, excludes: string[]): boolean {
+  const fileName = path.split('/').filter(Boolean).pop() ?? path
+  return excludes.some((rule) => {
+    const clean = normalizeBasePath(rule)
+    if (!clean) return false
+    if (clean.includes('/')) return matchesPrefix(path, clean)
+    return fileName === clean || path.split('/').includes(clean)
+  })
+}
+
+export function filterSubjectPaths(paths: string[], includes: string[], excludes: string[]): string[] {
+  const includeList = includes.map(normalizeBasePath).filter(Boolean)
   return paths
     .filter((path) => MARKDOWN_EXT.test(path))
-    .filter((path) => (root ? path.startsWith(root) : true))
-    .map((path) => (root ? path.slice(root.length) : path))
-    .filter((relative) => relative.length > 0 && !isExcludedMarkdownPath(relative))
+    .filter((path) => (includeList.length ? includeList.some((prefix) => matchesPrefix(path, prefix)) : true))
+    .filter((path) => !isExcludedByList(path, excludes))
+    .filter((path) => !isExcludedMarkdownPath(path))
     .sort((a, b) => a.localeCompare(b, 'zh-CN'))
+}
+
+export function toTreePath(treeRoot: string, repoPath: string): string {
+  const prefix = normalizeBasePath(treeRoot)
+  const root = prefix ? `${prefix}/` : ''
+  return root && repoPath.startsWith(root) ? repoPath.slice(root.length) : repoPath
 }
 
 export function chapterAndSection(relativePath: string): { chapter: string; section: string } {

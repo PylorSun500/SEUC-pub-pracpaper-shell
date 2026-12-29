@@ -85,7 +85,51 @@ h3 { font-size: 0.95rem; }
   gap: 12px;
 }
 .row.wrap, .chip-row { flex-wrap: wrap; }
-.topbar { margin-bottom: 18px; }
+.topbar { margin-bottom: 18px; flex-wrap: wrap; }
+.subject-switch { flex: 1 1 auto; justify-content: center; }
+.subject-menu { display: none; position: relative; }
+.subject-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--fill);
+}
+.subject-menu-btn svg { transform: rotate(90deg); }
+.subject-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  min-width: 148px;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.subject-menu-list button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: left;
+}
+.subject-menu-list button.active {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.subject-repo { padding: 10px 0; border-top: 1px solid var(--line); }
+.practice-subject { display: none; margin-bottom: 10px; }
+.practice-brand { font-size: 1.05rem; font-weight: 700; }
 .brand {
   border: 0;
   background: transparent;
@@ -499,6 +543,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .tree-item { padding-right: 4px; }
   .tree-meta { gap: 6px; font-size: 0.76rem; }
   .is-practice .topbar { display: none; }
+  .is-practice .practice-subject {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .topbar .subject-switch { display: none; }
+  .topbar .subject-menu, .practice-subject .subject-menu { display: block; }
+  .theme-toggle { display: none; }
+  .topbar { flex-wrap: nowrap; gap: 8px; }
+  .topbar .brand span, .subject-menu-btn, .topbar .ghost { white-space: nowrap; }
+  .topbar .row { margin-left: auto; gap: 6px; }
+  .topbar .ghost { padding: 8px 10px; }
+  .subject-menu-btn { padding: 6px 8px; }
   .practice-page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
   .practice-top { grid-template-columns: auto 1fr auto auto; }
   .mobile-settings { display: inline-flex; }

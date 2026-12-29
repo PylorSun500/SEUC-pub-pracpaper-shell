@@ -25,6 +25,7 @@ export type Question = {
   practicalMode?: PracticalMode
   answer?: string
   explanation?: string
+  tag?: string
 }
 
 export type ParseWarning = {
@@ -52,7 +53,9 @@ export type RepoSettings = {
   owner: string
   repo: string
   branch: string
-  basePath: string
+  includes: string[]
+  excludes: string[]
+  treeRoot: string
   token: string
 }
 
@@ -60,7 +63,8 @@ export type AppSettings = {
   source: SourceMode
   theme: ThemeMode
   feedbackMode: FeedbackMode
-  repo: RepoSettings
+  token: string
+  subjects: Record<string, Omit<RepoSettings, 'token'>>
 }
 
 export type AnswerRecord = {
@@ -97,7 +101,9 @@ export const DEFAULT_REPO: RepoSettings = {
   owner: 'PylorSun500',
   repo: 'SEUC-Computer-Science',
   branch: 'main',
-  basePath: '-1x计算机学科错题/markdown',
+  includes: ['-1x计算机学科错题/markdown'],
+  excludes: [],
+  treeRoot: '-1x计算机学科错题/markdown',
   token: '',
 }
 

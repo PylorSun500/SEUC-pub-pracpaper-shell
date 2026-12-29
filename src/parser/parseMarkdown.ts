@@ -17,8 +17,10 @@ const H4 = /^####\s+(.+)$/
 const OPTION_LINE = /^\s*(?:[-*]\s*)?([A-Da-d])[\.、．:：]\s*(.*)$/
 const STEP_LINE = /^\s*([①②③④⑤⑥⑦⑧⑨⑩])\s*(.*)$/
 const QUESTION_HEAD = /^(\d+)\s*[\.、．:：]\s*(.*)$/
+const RECORD_HEAD = /^(\d{8}[A-Z]?-\d+)[\s\u3000]+(.*)$/
 const GROUP_HEAD = /^[（(]\s*([^）)]+)\s*[）)]\s*$/
 const BLANK_MARK = /_{2,}|＿{2,}|□{2,}/g
+const TAG_PREFIX = /^(\d+(?:\.\d+)+)(?:\s+([^。]*))?/
 
 type SectionKind = QuestionType | 'answers' | 'other'
 
@@ -41,7 +43,29 @@ export function classifySection(heading: string): SectionKind {
   if (text.includes('判断题')) return 'judge'
   if (text.includes('填空题')) return 'fill'
   if (text.includes('操作题') || text.includes('综合应用')) return 'practical'
+  if (text.includes('选词填空') || text.includes('阅读理解') || text.includes('写作')) return 'practical'
   return 'other'
+}
+
+export function extractExplanationTag(explanation?: string): string | undefined {
+  const text = explanation?.trim()
+  if (!text) return undefined
+  const match = text.match(TAG_PREFIX)
+  if (!match?.[1]) return undefined
+  const name = match[2]?.trim()
+  return name ? `${match[1]} ${name}` : match[1]
+}
+
+function parseQuestionHead(text: string): { number: number; answerKey?: string; stem: string } | null {
+  const record = text.match(RECORD_HEAD)
+  if (record) {
+    return { number: 0, answerKey: record[1], stem: record[2] ?? '' }
+  }
+  const numbered = text.match(QUESTION_HEAD)
+  if (numbered) {
+    return { number: Number(numbered[1]), stem: numbered[2] ?? '' }
+  }
+  return null
 }
 
 export function parseMarkdownFile(filePath: string, content: string, sha?: string): ParsedFile {
@@ -92,7 +116,20 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
       continue
     }
 
-    if (kind === 'other') continue
+    if (kind === 'other') {
+      const maybeGroup = trimmed.match(H3)
+      if (maybeGroup && GROUP_HEAD.test((maybeGroup[1] ?? '').trim())) {
+        kind = 'practical'
+      } else {
+        if (trimmed.startsWith('### ')) {
+          warnings.push({
+            filePath,
+            message: `无法识别题目 ${trimmed}`,
+          })
+        }
+        continue
+      }
+    }
 
     if (kind === 'practical') {
       const h3 = trimmed.match(H3)
@@ -111,7 +148,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
       if (h4) {
         flush()
         collectingCase = false
-        const parsed = (h4[1] ?? '').trim().match(QUESTION_HEAD)
+        const parsed = parseQuestionHead((h4[1] ?? '').trim())
         if (!parsed || !caseGroup) {
           warnings.push({
             filePath,
@@ -119,12 +156,12 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
           })
           continue
         }
-        const number = Number(parsed[1])
+        const number = parsed.number
         current = {
           type: 'practical',
           number,
-          answerKey: practicalAnswerKey(caseGroup, number),
-          stemLines: parsed[2] ? [parsed[2]] : [],
+          answerKey: parsed.answerKey ?? practicalAnswerKey(caseGroup, number),
+          stemLines: parsed.stem ? [parsed.stem] : [],
           options: [],
           steps: [],
           caseGroup,
@@ -145,7 +182,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
       const h3 = trimmed.match(H3)
       if (h3 && !trimmed.startsWith('####')) {
         flush()
-        const parsed = (h3[1] ?? '').trim().match(QUESTION_HEAD)
+        const parsed = parseQuestionHead((h3[1] ?? '').trim())
         if (!parsed) {
           warnings.push({
             filePath,
@@ -153,12 +190,12 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
           })
           continue
         }
-        const number = Number(parsed[1])
+        const number = parsed.number
         current = {
           type: kind,
           number,
-          answerKey: `${TYPE_PREFIX[kind]}${number}`,
-          stemLines: parsed[2] ? [parsed[2]] : [],
+          answerKey: parsed.answerKey ?? `${TYPE_PREFIX[kind]}${number}`,
+          stemLines: parsed.stem ? [parsed.stem] : [],
           options: [],
           steps: [],
         }
@@ -210,7 +247,15 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
   for (const question of questions) {
     const key = normalizeAnswerKey(question.answerKey)
     usedKeys.add(key)
-    const found = answers.get(key)
+    let found = answers.get(key)
+    if (!found && question.number > 0) {
+      const plain = String(question.number)
+      const sameNumber = questions.filter((item) => item.number === question.number)
+      if (sameNumber.length === 1) {
+        found = answers.get(plain)
+        if (found) usedKeys.add(plain)
+      }
+    }
     if (!found) {
       warnings.push({
         filePath,
@@ -220,6 +265,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
     }
     question.answer = found.answer
     question.explanation = found.explanation
+    question.tag = extractExplanationTag(found.explanation)
     if (question.type === 'fill') {
       const fromAnswer = found.answer.split(/[；;]/).filter((part) => part.trim()).length
       question.blanks = Math.max(question.blanks, fromAnswer, 1)

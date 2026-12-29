@@ -50,6 +50,27 @@ function collect(node: ChapterTreeNode): void {
   node.questions = node.children.flatMap((child) => child.questions)
 }
 
+function fileStem(node: ChapterTreeNode): string {
+  const raw = node.path ?? node.name
+  const base = raw.split('/').filter(Boolean).pop() ?? raw
+  return base.replace(/\.md$/i, '')
+}
+
+function collapseSameNameFile(node: ChapterTreeNode): ChapterTreeNode {
+  const children = node.children.map(collapseSameNameFile)
+  if (node.kind === 'folder' && children.length === 1) {
+    const only = children[0]!
+    if (only.kind === 'file' && fileStem(only) === node.name) {
+      return { ...only, children: [] }
+    }
+  }
+  return { ...node, children }
+}
+
+function hoistMarkdownFolder(nodes: ChapterTreeNode[]): ChapterTreeNode[] {
+  return nodes.flatMap((node) => (node.name === 'markdown' && node.kind === 'folder' ? node.children : [node]))
+}
+
 export function buildChapterTree(files: ParsedFile[]): ChapterTreeNode[] {
   const root: ChapterTreeNode = {
     id: '',
@@ -90,9 +111,10 @@ export function buildChapterTree(files: ParsedFile[]): ChapterTreeNode[] {
     }
   }
 
-  const sorted = sortNodes(root.children)
-  for (const child of sorted) collect(child)
-  return sorted
+  const sorted = hoistMarkdownFolder(sortNodes(root.children)).map(collapseSameNameFile)
+  const resorted = sortNodes(sorted)
+  for (const child of resorted) collect(child)
+  return resorted
 }
 
 export function folderIds(nodes: ChapterTreeNode[]): string[] {
@@ -163,6 +185,39 @@ export type VisibleTreeItem = {
 
 export function countTreeNodes(nodes: ChapterTreeNode[]): number {
   return nodes.reduce((sum, node) => sum + 1 + countTreeNodes(node.children), 0)
+}
+
+export function tagKey(tag: string): string {
+  return tag.match(/^(\d+(?:\.\d+)*)/)?.[1] ?? tag
+}
+
+function compareTag(a: string, b: string): number {
+  const partsA = tagKey(a).split('.').map(Number)
+  const partsB = tagKey(b).split('.').map(Number)
+  const length = Math.max(partsA.length, partsB.length)
+  for (let index = 0; index < length; index += 1) {
+    const delta = (partsA[index] ?? -1) - (partsB[index] ?? -1)
+    if (delta !== 0) return delta
+  }
+  return a.localeCompare(b, 'zh-CN')
+}
+
+export function collectQuestionTags(questions: Question[]): string[] {
+  const byKey = new Map<string, string>()
+  for (const question of questions) {
+    if (!question.tag) continue
+    const key = tagKey(question.tag)
+    const current = byKey.get(key)
+    if (!current || question.tag.length > current.length) byKey.set(key, question.tag)
+  }
+  return [...byKey.values()].sort(compareTag)
+}
+
+export function questionMatchesTags(question: Question, selectedTags: string[]): boolean {
+  if (selectedTags.length === 0) return true
+  if (!question.tag) return false
+  const key = tagKey(question.tag)
+  return selectedTags.some((tag) => tagKey(tag) === key)
 }
 
 export type TreeSearchResult = {
