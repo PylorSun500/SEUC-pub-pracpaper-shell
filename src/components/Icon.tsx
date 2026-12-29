@@ -19,6 +19,7 @@ export type IconName =
   | 'eye-off'
   | 'lock'
   | 'external'
+  | 'chevron'
 
 type Props = {
   name: IconName
@@ -168,5 +169,7 @@ function iconPath(name: IconName, solid: boolean): ReactNode {
           <path d="M13 5.5h5.5V11M18.2 5.8 11 13" {...STROKE} />
         </>
       )
+    case 'chevron':
+      return <path d="M9.5 6 15 12l-5.5 6" {...STROKE} />
   }
 }

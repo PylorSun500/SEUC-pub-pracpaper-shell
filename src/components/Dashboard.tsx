@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { groupByChapter } from '../lib/bank'
+import type { ChapterTreeNode } from '../lib/chapterTree'
 import type {
   AppSettings,
-  ParsedFile,
   PracticeMode,
   ProgressState,
   Question,
@@ -11,10 +10,10 @@ import type {
   SyncMeta,
 } from '../types'
 import { TYPE_LABEL } from '../types'
+import { ChapterTree } from './ChapterTree'
 import { Icon } from './Icon'
 
 type Props = {
-  files: ParsedFile[]
   questions: Question[]
   settings: AppSettings
   progress: ProgressState
@@ -23,10 +22,12 @@ type Props = {
   selectedTypes: QuestionType[]
   statusFilter: StatusFilter
   selectedSections: string[]
+  chapterTree: ChapterTreeNode[]
+  expandedIds: string[]
   onToggleType: (type: QuestionType) => void
   onStatusFilter: (status: StatusFilter) => void
-  onToggleSection: (path: string) => void
-  onSelectChapter: (chapter: string, paths: string[]) => void
+  onToggleSelect: (filePaths: string[]) => void
+  onToggleExpand: (id: string) => void
   onStart: (mode: PracticeMode) => void
   onSync: (force: boolean) => void
   onOpenSettings: () => void
@@ -58,7 +59,6 @@ function statsFor(questions: Question[], progress: ProgressState) {
 }
 
 export function Dashboard({
-  files,
   questions,
   settings,
   progress,
@@ -67,17 +67,18 @@ export function Dashboard({
   selectedTypes,
   statusFilter,
   selectedSections,
+  chapterTree,
+  expandedIds,
   onToggleType,
   onStatusFilter,
-  onToggleSection,
-  onSelectChapter,
+  onToggleSelect,
+  onToggleExpand,
   onStart,
   onSync,
   onOpenSettings,
   onOpenDiagnostics,
 }: Props) {
   const [mode, setMode] = useState<PracticeMode>('sequential')
-  const grouped = groupByChapter(files)
   const overall = statsFor(questions, progress)
 
   return (
@@ -187,51 +188,14 @@ export function Dashboard({
 
       <section className="card rail">
         <h2>章节</h2>
-        {grouped.map((group) => {
-          const chapterQuestions = group.sections.flatMap((section) => section.questions)
-          const chapterStats = statsFor(chapterQuestions, progress)
-          const paths = group.sections.map((section) => section.path)
-          const allSelected = paths.length > 0 && paths.every((path) => selectedSections.includes(path))
-          return (
-            <div key={group.chapter} className="rail-group">
-              <button
-                type="button"
-                className={allSelected ? 'rail-row selected' : 'rail-row'}
-                onClick={() => onSelectChapter(group.chapter, paths)}
-              >
-                <span className="rail-name">
-                  <strong>{group.chapter}</strong>
-                  <span className="rail-meta">正确率 {chapterStats.accuracy}%</span>
-                </span>
-                <span className="rail-meta">
-                  {chapterStats.practiced}/{chapterStats.total} 已练
-                </span>
-              </button>
-              {group.sections.map((section) => {
-                const sectionStats = statsFor(section.questions, progress)
-                const checked = selectedSections.includes(section.path)
-                return (
-                  <button
-                    key={section.path}
-                    type="button"
-                    className={checked ? 'rail-section selected' : 'rail-section'}
-                    onClick={() => onToggleSection(section.path)}
-                  >
-                    <span className="rail-row" style={{ padding: 0, background: 'transparent', border: 0 }}>
-                      <span className="rail-name">
-                        <strong>{section.title || section.section}</strong>
-                      </span>
-                      <span className="rail-meta rail-meta-row">
-                        <span>{sectionStats.total} 题</span>
-                        <span>已练 {sectionStats.practiced}</span>
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )
-        })}
+        <ChapterTree
+          nodes={chapterTree}
+          selected={selectedSections}
+          expanded={expandedIds}
+          progress={progress}
+          onToggleSelect={onToggleSelect}
+          onToggleExpand={onToggleExpand}
+        />
       </section>
     </div>
   )

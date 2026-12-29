@@ -4,6 +4,17 @@ import { DEFAULT_REPO } from '../types'
 const SETTINGS_KEY = 'quiz-practice-settings'
 const PROGRESS_KEY = 'quiz-practice-progress'
 const SYNC_KEY = 'quiz-practice-sync'
+const TREE_KEY = 'quiz-practice-chapter-tree'
+
+export type ChapterTreePrefs = {
+  expanded: string[] | null
+  selected: string[]
+}
+
+export const EMPTY_TREE_PREFS: ChapterTreePrefs = {
+  expanded: null,
+  selected: [],
+}
 
 export const DEFAULT_SETTINGS: AppSettings = {
   source: 'demo',
@@ -70,6 +81,18 @@ export function loadSyncMeta(): SyncMeta {
 
 export function saveSyncMeta(meta: SyncMeta): void {
   localStorage.setItem(SYNC_KEY, JSON.stringify(meta))
+}
+
+export function loadChapterTreePrefs(): ChapterTreePrefs {
+  const stored = readJson<ChapterTreePrefs>(TREE_KEY, EMPTY_TREE_PREFS)
+  return {
+    expanded: Array.isArray(stored.expanded) ? stored.expanded : null,
+    selected: Array.isArray(stored.selected) ? stored.selected : [],
+  }
+}
+
+export function saveChapterTreePrefs(prefs: ChapterTreePrefs): void {
+  localStorage.setItem(TREE_KEY, JSON.stringify(prefs))
 }
 
 export function exportBackup(settings: AppSettings, progress: ProgressState): string {
