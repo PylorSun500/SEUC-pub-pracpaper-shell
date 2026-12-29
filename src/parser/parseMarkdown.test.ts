@@ -275,6 +275,86 @@ describe('english parser', () => {
   })
 })
 
+const POLITICS = `# 3.8 发展全过程人民民主
+
+## 一、单项选择题
+
+### 20261229-01　示例单选题干（　）。
+- A. 选项甲
+- B. 选项乙
+- C. 选项丙
+- D. 选项丁
+
+## 二、多项选择题
+
+### 20261229-02　示例多选题干（　）。
+- A. 选项甲
+- B. 选项乙
+- C. 选项丙
+- D. 选项丁
+
+## 三、主观题
+
+### 20261229-03　示例主观题干。
+
+---
+
+## 参考答案
+
+### 客观题
+
+| 题号 | 答案 | 考点 / 解析 |
+| --- | --- | --- |
+| 20261229-01 | B | 3.8.1 示例考点。单选解析。 |
+| 20261229-02 | ABD | 3.8.2 示例考点。多选解析。 |
+
+### 主观题
+
+| 题号 | 答案 | 考点 / 解析 |
+| --- | --- | --- |
+| 20261229-03 | 略 | 主观题答案。 |
+`
+
+describe('politics parser', () => {
+  it('parses single and multiple choice and ignores rules and subjective sections', () => {
+    const parsed = parseMarkdownFile('3x 习概/3.8 发展全过程人民民主.md', POLITICS)
+    expect(parsed.questions).toHaveLength(2)
+    expect(parsed.questions[0]?.type).toBe('single')
+    expect(parsed.questions[0]?.answerKey).toBe('20261229-01')
+    expect(parsed.questions[0]?.answer).toBe('B')
+    expect(parsed.questions[0]?.options[3]?.text).toBe('选项丁')
+    expect(parsed.questions[0]?.tag).toBe('3.8.1 示例考点')
+    expect(parsed.questions[1]?.type).toBe('multiple')
+    expect(parsed.questions[1]?.answer).toBe('ABD')
+    expect(parsed.questions[1]?.options[3]?.text).toBe('选项丁')
+    expect(parsed.questions[1]?.tag).toBe('3.8.2 示例考点')
+    expect(parsed.warnings).toHaveLength(0)
+  })
+
+  it('classifies subjective headings as skipped sections', () => {
+    expect(classifySection('三、主观题')).toBe('skip')
+    expect(classifySection('参考答案')).toBe('answers')
+  })
+})
+
+describe('politics paths', () => {
+  it('keeps markdown chapters and drops notes outside the tree root', () => {
+    const filtered = filterSubjectPaths(
+      [
+        '-1x政治题库/markdown/3x 习概/3.8 发展全过程人民民主.md',
+        '-1x政治题库/README.md',
+        '-1x政治题库/考点目录.md',
+        '-1x政治题库/参考答案/争议题库.md',
+        'README.md',
+        '政治大题目录/习概/8. 发展全过程人民民主.md',
+      ],
+      ['-1x政治题库/markdown'],
+      ['README.md', '考点目录.md', '参考答案'],
+    )
+    expect(filtered).toEqual(['-1x政治题库/markdown/3x 习概/3.8 发展全过程人民民主.md'])
+  })
+})
+
 describe('filterSubjectPaths', () => {
   it('keeps english include paths and drops excluded files', () => {
     const filtered = filterSubjectPaths(

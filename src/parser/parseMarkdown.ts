@@ -21,8 +21,9 @@ const RECORD_HEAD = /^(\d{8}[A-Z]?-\d+)[\s\u3000]+(.*)$/
 const GROUP_HEAD = /^[（(]\s*([^）)]+)\s*[）)]\s*$/
 const BLANK_MARK = /_{2,}|＿{2,}|□{2,}/g
 const TAG_PREFIX = /^(\d+(?:\.\d+)+)(?:\s+([^。]*))?/
+const HORIZONTAL_RULE = /^(?:---+|\*\*\*+|___+)$/
 
-type SectionKind = QuestionType | 'answers' | 'other'
+type SectionKind = QuestionType | 'answers' | 'skip' | 'other'
 
 type DraftQuestion = {
   type: QuestionType
@@ -38,6 +39,7 @@ type DraftQuestion = {
 export function classifySection(heading: string): SectionKind {
   const text = heading.replace(/\s+/g, '')
   if (text.includes('参考答案')) return 'answers'
+  if (text.includes('主观题')) return 'skip'
   if (text.includes('多项选择') || text.includes('多选题')) return 'multiple'
   if (text.includes('单项选择') || text.includes('单选题')) return 'single'
   if (text.includes('判断题')) return 'judge'
@@ -81,6 +83,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
   let caseGroup: string | undefined
   let caseContextLines: string[] = []
   let inAnswers = false
+  let skipSubjectiveAnswers = false
   let collectingCase = false
 
   const flush = () => {
@@ -92,6 +95,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
   for (const rawLine of lines) {
     const line = rawLine.replace(/\t/g, '  ')
     const trimmed = line.trim()
+    if (HORIZONTAL_RULE.test(trimmed)) continue
 
     const h1 = trimmed.match(H1)
     if (h1 && !trimmed.startsWith('##')) {
@@ -104,6 +108,7 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
       flush()
       kind = classifySection(h2[1] ?? '')
       inAnswers = kind === 'answers'
+      skipSubjectiveAnswers = false
       caseGroup = undefined
       caseContextLines = []
       collectingCase = false
@@ -111,10 +116,18 @@ export function parseMarkdownFile(filePath: string, content: string, sha?: strin
     }
 
     if (inAnswers) {
+      const answerHead = trimmed.match(H3)
+      if (answerHead && !trimmed.startsWith('####')) {
+        skipSubjectiveAnswers = (answerHead[1] ?? '').includes('主观题')
+        continue
+      }
+      if (skipSubjectiveAnswers) continue
       const row = parseAnswerRow(trimmed)
       if (row) answers.set(normalizeAnswerKey(row.key), row)
       continue
     }
+
+    if (kind === 'skip') continue
 
     if (kind === 'other') {
       const maybeGroup = trimmed.match(H3)

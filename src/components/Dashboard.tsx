@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { countTreeNodes, filterTreeForSearch, type ChapterTreeNode } from '../lib/chapterTree'
-import type { SubjectId } from '../lib/subjects'
+import { typeFiltersFor, type SubjectId } from '../lib/subjects'
 import type {
   AppSettings,
   PracticeMode,
@@ -39,7 +39,6 @@ type Props = {
   onOpenDiagnostics: () => void
 }
 
-const TYPES: QuestionType[] = ['single', 'multiple', 'judge', 'fill', 'practical']
 const STATUSES: { id: StatusFilter; label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'unseen', label: '未做' },
@@ -91,7 +90,8 @@ export function Dashboard({
   const [query, setQuery] = useState('')
   const overall = statsFor(questions, progress)
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
-  const showTypeFilters = subject !== 'english'
+  const typeFilters = typeFiltersFor(subject)
+  const showTypeFilters = typeFilters.length > 0
   const searching = query.trim().length > 0
   const searchResult = useMemo(
     () => (searching ? filterTreeForSearch(chapterTree, query) : null),
@@ -147,7 +147,7 @@ export function Dashboard({
         <h2>筛选</h2>
         {showTypeFilters ? (
           <div className="chip-row">
-            {TYPES.map((type) => (
+            {typeFilters.map((type) => (
               <button
                 key={type}
                 type="button"
