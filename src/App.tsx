@@ -7,13 +7,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { SubjectMenu } from './components/SubjectMenu'
 import { useTheme } from './hooks/useTheme'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
-import {
-  buildChapterTree,
-  folderIds,
-  pruneTreePrefs,
-  questionMatchesTags,
-  toggleNodeSelection,
-} from './lib/chapterTree'
+import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
 import {
@@ -64,7 +58,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
@@ -125,14 +118,13 @@ export default function App() {
   const filtered = useMemo(() => {
     return questions.filter((question) => {
       if (!questionSelected(question, prunedTree.selected)) return false
-      if (!questionMatchesTags(question, selectedTags)) return false
-      if (selectedTypes.length && !selectedTypes.includes(question.type)) return false
+      if (subject !== 'english' && selectedTypes.length && !selectedTypes.includes(question.type)) return false
       if (statusFilter === 'unseen' && progress.records[question.id]) return false
       if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
       if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
       return true
     })
-  }, [questions, prunedTree.selected, selectedTags, selectedTypes, statusFilter, progress])
+  }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress, subject])
 
   function showToast(message: string) {
     setToast(message)
@@ -145,8 +137,6 @@ export default function App() {
     setProgress(loadProgress(next))
     setSync(loadSyncMeta(next))
     setTreePrefs(loadChapterTreePrefs(next))
-    setSelectedTypes([])
-    setSelectedTags([])
     setStatusFilter('all')
     setView('home')
     setSession(null)
@@ -249,17 +239,14 @@ export default function App() {
           progress={progress}
           sync={settings.source === 'demo' ? { ...EMPTY_SYNC, fileCount: files.length, questionCount: questions.length } : sync}
           warningsCount={warnings.length}
+          subject={subject}
           selectedTypes={selectedTypes}
           statusFilter={statusFilter}
           selectedSections={prunedTree.selected}
-          selectedTags={selectedTags}
           chapterTree={chapterTree}
           expandedIds={prunedTree.expanded}
           onToggleType={(type) =>
             setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
-          }
-          onToggleTag={(tag) =>
-            setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]))
           }
           onStatusFilter={setStatusFilter}
           onToggleSelect={(filePaths) =>
