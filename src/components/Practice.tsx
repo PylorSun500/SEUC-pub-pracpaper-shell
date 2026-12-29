@@ -105,7 +105,7 @@ export function Practice({
     return (
       <div className="page">
         <section className="card">
-          <h1>没有符合条件的题目</h1>
+          <h1>没有题目</h1>
           <button type="button" className="primary" onClick={onExit}>
             返回首页
           </button>
@@ -148,7 +148,7 @@ export function Practice({
     const given = current?.given ?? currentGiven()
     setAnswers((prev) => ({
       ...prev,
-      [question.id]: { given, revealed: true, correct, detail: correct ? '已自行判定为正确' : '已自行判定为错误' },
+      [question.id]: { given, revealed: true, correct },
     }))
     onRecord(question, given, correct, true)
   }
@@ -194,8 +194,9 @@ export function Practice({
           <h1>
             {summary.correct} / {questions.length}
           </h1>
-          <p className="lede">
-            正确率 {questions.length ? Math.round((summary.correct / questions.length) * 100) : 0}% · 已作答 {summary.answered} 题。
+          <p className="stat-split">
+            <span>正确率 {questions.length ? Math.round((summary.correct / questions.length) * 100) : 0}%</span>
+            <span>已作答 {summary.answered} 题</span>
           </p>
           <div className="row wrap">
             {missed > 0 ? (
@@ -247,7 +248,7 @@ export function Practice({
         </button>
         <button type="button" className="ghost compact mobile-settings" onClick={onOpenSettings}>
           <Icon name="settings" size={18} />
-          设置
+          题库
         </button>
       </div>
 
@@ -255,8 +256,10 @@ export function Practice({
         <div className="q-meta">
           <div className="q-meta-main">
             <span className="badge">{TYPE_LABEL[question.type]}</span>
-            <span className="meta">
-              {question.chapter} · {question.sectionTitle} · {question.answerKey}
+            <span className="meta meta-row">
+              <span>{question.chapter}</span>
+              <span>{question.sectionTitle}</span>
+              <span>{question.answerKey}</span>
             </span>
           </div>
           <div className="q-meta-actions">
@@ -341,7 +344,7 @@ export function Practice({
                 >
                   {isAnswer ? <Icon name="check" size={18} /> : null}
                   {isWrongPick ? <Icon name="cross" size={18} /> : null}
-                  {value === 'T' ? '正确 (T)' : '错误 (F)'}
+                  {value === 'T' ? '正确 T' : '错误 F'}
                 </button>
               )
             })}
@@ -367,7 +370,6 @@ export function Practice({
 
         {question.practicalMode === 'order' ? (
           <div className="order-box">
-            <p className="hint">按正确顺序点击步骤，或在下方直接输入如 ①②③。</p>
             <div className="chip-row">
               {question.steps.map((step) => {
                 const mark = step.slice(0, 1)
@@ -389,10 +391,9 @@ export function Practice({
             <input
               value={draft}
               disabled={revealed}
-              placeholder="也可手动输入顺序"
+              placeholder="①②③"
               onChange={(e) => setDraft(e.target.value)}
             />
-            {order.length > 0 ? <p className="hint">当前顺序：{order.join('')}</p> : null}
           </div>
         ) : null}
 
@@ -401,7 +402,7 @@ export function Practice({
             rows={4}
             value={draft}
             disabled={revealed}
-            placeholder="写下你的答案"
+            placeholder="答案"
             onChange={(e) => setDraft(e.target.value)}
           />
         ) : null}
@@ -413,15 +414,16 @@ export function Practice({
               {study ? '参考答案' : current?.correct ? '回答正确' : '回答错误'}
             </div>
             {current?.detail ? <p className="feedback-body">{current.detail}</p> : null}
+            <p className="explain-label">答案</p>
             <p className="feedback-body">
-              标准答案：<b>{question.answer ?? '（缺失）'}</b>
+              <b>{question.answer ?? '无'}</b>
             </p>
-            <p className="explain-label">考点 / 解析</p>
             {question.explanation ? (
-              <MarkdownText className="feedback-body" text={question.explanation} />
-            ) : (
-              <p className="hint">本题暂无解析。</p>
-            )}
+              <>
+                <p className="explain-label">解析</p>
+                <MarkdownText className="feedback-body" text={question.explanation} />
+              </>
+            ) : null}
             {showSelfGrade ? (
               <div className="row wrap">
                 <button type="button" className="ghost" onClick={() => selfGrade(true)}>
@@ -461,8 +463,8 @@ export function Practice({
         <div className="overlay" onClick={() => setNavOpen(false)} role="presentation">
           <div className="sheet" onClick={(event) => event.stopPropagation()}>
             <header className="modal-head">
-              <h2>题目导航</h2>
-              <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭">
+              <h2>题号</h2>
+              <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭题号">
                 <Icon name="close" size={18} />
               </button>
             </header>

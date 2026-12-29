@@ -79,15 +79,12 @@ export function Dashboard({
   const [mode, setMode] = useState<PracticeMode>('sequential')
   const grouped = groupByChapter(files)
   const overall = statsFor(questions, progress)
-  const lastSynced = sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toLocaleString('zh-CN') : '尚未同步'
 
   return (
     <div className="page">
       <section className="hero card">
         <div>
-          <p className="eyebrow">{settings.source === 'demo' ? '示例模式' : 'GitHub 私有题库'}</p>
-          <h1>按章节刷题，进度留在本机</h1>
-          <p className="lede">公开页面不含真实题目。连接仓库后，浏览器会按文件 sha 增量同步 Markdown 题库。</p>
+          <p className="eyebrow">{settings.source === 'demo' ? '示例' : 'GitHub'}</p>
         </div>
         <div className="stat-row">
           <span className="stat-pill">
@@ -104,7 +101,7 @@ export function Dashboard({
 
       <section className="card home-cta">
         <h2>开始练习</h2>
-        <div className="mode-row" role="tablist" aria-label="练习方式">
+        <div className="mode-row" role="tablist" aria-label="练习顺序">
           {MODES.map((item) => (
             <button
               key={item.id}
@@ -121,7 +118,7 @@ export function Dashboard({
         </button>
       </section>
 
-      <section className="card">
+      <section className="card filter-card">
         <h2>筛选</h2>
         <div className="chip-row">
           {TYPES.map((type) => (
@@ -151,13 +148,13 @@ export function Dashboard({
 
       <section className="card sync-card">
         <div>
-          <h2>题库同步</h2>
-          <p className="hint">
-            {settings.source === 'demo'
-              ? '当前使用内置示例题，可随时在设置中切换到 GitHub。'
-              : `上次同步：${lastSynced} · 文件 ${sync.fileCount} · 题目 ${sync.questionCount}`}
-          </p>
-          {sync.message ? <p className="hint">{sync.message}</p> : null}
+          <h2>题库</h2>
+          {sync.message ? (
+            <p className="icon-line">
+              <Icon name={sync.status === 'error' ? 'cross' : 'sync'} size={16} />
+              {sync.message}
+            </p>
+          ) : null}
         </div>
         <div className="row wrap">
           <button
@@ -167,7 +164,7 @@ export function Dashboard({
             onClick={() => onSync(false)}
           >
             <Icon name="sync" size={18} />
-            {sync.status === 'syncing' ? '同步中…' : '立即同步'}
+            {sync.status === 'syncing' ? '读取中' : '读取题库'}
           </button>
           <button
             type="button"
@@ -175,15 +172,15 @@ export function Dashboard({
             disabled={settings.source !== 'github' || sync.status === 'syncing'}
             onClick={() => onSync(true)}
           >
-            强制刷新
+            重新读取
           </button>
           <button type="button" className="ghost" onClick={onOpenSettings}>
             <Icon name="settings" size={18} />
-            仓库设置
+            连接题库
           </button>
           <button type="button" className="ghost" onClick={onOpenDiagnostics}>
             <Icon name="check-list" size={18} />
-            格式校验{warningsCount ? ` ${warningsCount}` : ''}
+            查看格式{warningsCount ? ` ${warningsCount}` : ''}
           </button>
         </div>
       </section>
@@ -224,8 +221,9 @@ export function Dashboard({
                       <span className="rail-name">
                         <strong>{section.title || section.section}</strong>
                       </span>
-                      <span className="rail-meta">
-                        {sectionStats.total} 题 · 已练 {sectionStats.practiced}
+                      <span className="rail-meta rail-meta-row">
+                        <span>{sectionStats.total} 题</span>
+                        <span>已练 {sectionStats.practiced}</span>
                       </span>
                     </span>
                   </button>

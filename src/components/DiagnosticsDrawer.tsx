@@ -22,14 +22,12 @@ export function DiagnosticsDrawer({ open, warnings, onClose }: Props) {
     <div className="overlay overlay-drawer" onClick={onClose} role="presentation">
       <aside className="drawer" onClick={(event) => event.stopPropagation()}>
         <header className="modal-head">
-          <h2>格式校验提示</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
+          <h2>格式问题</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭格式问题">
             <Icon name="close" size={18} />
           </button>
         </header>
-        {warnings.length === 0 ? (
-          <p className="hint">当前题库没有发现格式问题。</p>
-        ) : (
+        {warnings.length === 0 ? null : (
           <ul className="warn-list">
             {warnings.map((warning, index) => (
               <li key={`${warning.filePath}-${index}`}>
