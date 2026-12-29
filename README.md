@@ -39,7 +39,7 @@ keyPassword=...
 
 发布更新时：
 
-1. 把 `android/app/build.gradle` 里的 `versionCode` 加 1，并提高 `versionName`。当前发布版本是 `1.0.1`，`versionCode` 为 `2`。
+1. 把 `android/app/build.gradle` 里的 `versionCode` 加 1，并提高 `versionName`。当前发布版本是 `1.0.2`，`versionCode` 为 `3`。
 2. 用同一签名文件重新打包。
 3. 在 GitHub Releases 新建与 `versionName` 对应的版本，例如 `v1.0.1`，并上传 APK。
 4. 应用启动时会读取最新 Release；发现更高版本后可下载并交给系统安装。
