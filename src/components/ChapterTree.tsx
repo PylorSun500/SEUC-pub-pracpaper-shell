@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import {
+  highlightMatch,
   nodeSelection,
   statsForQuestions,
   visibleTreeItems,
@@ -13,6 +14,8 @@ type Props = {
   selected: string[]
   expanded: string[]
   progress: ProgressState
+  query?: string
+  matchIds?: string[]
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
 }
@@ -22,6 +25,8 @@ export function ChapterTree({
   selected,
   expanded,
   progress,
+  query = '',
+  matchIds = [],
   onToggleSelect,
   onToggleExpand,
 }: Props) {
@@ -78,7 +83,7 @@ export function ChapterTree({
   }
 
   return (
-    <div className="chapter-tree" role="tree" aria-label="章节" onKeyDown={onKeyDown}>
+    <div className="chapter-tree" role="tree" aria-label="章节" aria-multiselectable="true" onKeyDown={onKeyDown}>
       {visible.map((item, index) => (
         <TreeRow
           key={item.node.id}
@@ -89,6 +94,8 @@ export function ChapterTree({
           selected={selected}
           expanded={expanded}
           progress={progress}
+          query={query}
+          matched={matchIds.includes(item.node.id)}
           onFocus={() => setActiveId(item.node.id)}
           onToggleSelect={onToggleSelect}
           onToggleExpand={onToggleExpand}
@@ -118,6 +125,12 @@ function guideFlags(visible: { level: number }[], index: number): boolean[] {
   return flags
 }
 
+function ariaChecked(state: 'none' | 'some' | 'all'): 'true' | 'false' | 'mixed' {
+  if (state === 'all') return 'true'
+  if (state === 'some') return 'mixed'
+  return 'false'
+}
+
 function TreeRow({
   item,
   level,
@@ -126,6 +139,8 @@ function TreeRow({
   selected,
   expanded,
   progress,
+  query,
+  matched,
   onFocus,
   onToggleSelect,
   onToggleExpand,
@@ -137,6 +152,8 @@ function TreeRow({
   selected: string[]
   expanded: string[]
   progress: ProgressState
+  query: string
+  matched: boolean
   onFocus: () => void
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
@@ -145,6 +162,7 @@ function TreeRow({
   const isExpanded = hasChildren && expanded.includes(item.id)
   const state = nodeSelection(selected, item.filePaths)
   const stats = statsForQuestions(item.questions, progress)
+  const parts = highlightMatch(item.name, matched ? query : '')
 
   return (
     <div
@@ -152,7 +170,7 @@ function TreeRow({
       role="treeitem"
       aria-level={level}
       aria-expanded={hasChildren ? isExpanded : undefined}
-      aria-selected={state === 'all'}
+      aria-checked={ariaChecked(state)}
       tabIndex={active ? 0 : -1}
       className={`tree-item ${hasChildren ? 'parent' : 'leaf'} ${state === 'all' ? 'selected' : ''} ${state === 'some' ? 'partial' : ''}`}
       style={{ paddingLeft: `${(level - 1) * 16}px` }}
@@ -186,13 +204,13 @@ function TreeRow({
         {state === 'all' ? <Icon name="check" size={14} /> : null}
         {state === 'some' ? <span className="tree-check-mix" /> : null}
       </span>
-      <span className="tree-name">{item.name}</span>
+      <span className="tree-name" title={item.name}>
+        {parts.map((part, index) =>
+          part.match ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
+        )}
+      </span>
       <span className="tree-meta">
-        {stats.practiced > 0 ? <span>{stats.accuracy}%</span> : null}
-        <span>{stats.total}题</span>
-        <span>
-          {stats.practiced}/{stats.total}
-        </span>
+        {stats.practiced}/{stats.total}
       </span>
     </div>
   )

@@ -6,7 +6,7 @@ import { Practice } from './components/Practice'
 import { SettingsModal } from './components/SettingsModal'
 import { useTheme } from './hooks/useTheme'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
-import { buildChapterTree, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
+import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
 import {
@@ -219,6 +219,9 @@ export default function App() {
               }
             })
           }
+          onClearSelection={() => setTreePrefs((prev) => ({ ...prev, selected: [] }))}
+          onExpandAll={() => setTreePrefs((prev) => ({ ...prev, expanded: folderIds(chapterTree) }))}
+          onCollapseAll={() => setTreePrefs((prev) => ({ ...prev, expanded: [] }))}
           onStart={startPractice}
           onSync={(force) => void handleSync(force)}
           onOpenSettings={() => setSettingsOpen(true)}

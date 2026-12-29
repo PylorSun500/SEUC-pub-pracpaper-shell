@@ -161,6 +161,59 @@ export type VisibleTreeItem = {
   parentId: string | null
 }
 
+export function countTreeNodes(nodes: ChapterTreeNode[]): number {
+  return nodes.reduce((sum, node) => sum + 1 + countTreeNodes(node.children), 0)
+}
+
+export type TreeSearchResult = {
+  nodes: ChapterTreeNode[]
+  expanded: string[]
+  matchIds: string[]
+}
+
+export function filterTreeForSearch(nodes: ChapterTreeNode[], query: string): TreeSearchResult {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return { nodes, expanded: [], matchIds: [] }
+  const matchIds: string[] = []
+  const expanded: string[] = []
+
+  const walk = (list: ChapterTreeNode[]): ChapterTreeNode[] => {
+    const next: ChapterTreeNode[] = []
+    for (const node of list) {
+      const children = walk(node.children)
+      const selfMatch = node.name.toLowerCase().includes(needle)
+      if (selfMatch) matchIds.push(node.id)
+      if (selfMatch || children.length > 0) {
+        if (children.length > 0) expanded.push(node.id)
+        next.push({ ...node, children: selfMatch && children.length === 0 ? [] : children })
+      }
+    }
+    return next
+  }
+
+  return { nodes: walk(nodes), expanded, matchIds }
+}
+
+export function highlightMatch(name: string, query: string): { text: string; match: boolean }[] {
+  const needle = query.trim()
+  if (!needle) return [{ text: name, match: false }]
+  const lower = name.toLowerCase()
+  const target = needle.toLowerCase()
+  const parts: { text: string; match: boolean }[] = []
+  let cursor = 0
+  while (cursor < name.length) {
+    const index = lower.indexOf(target, cursor)
+    if (index < 0) {
+      parts.push({ text: name.slice(cursor), match: false })
+      break
+    }
+    if (index > cursor) parts.push({ text: name.slice(cursor, index), match: false })
+    parts.push({ text: name.slice(index, index + needle.length), match: true })
+    cursor = index + needle.length
+  }
+  return parts
+}
+
 export function visibleTreeItems(
   nodes: ChapterTreeNode[],
   expanded: string[],

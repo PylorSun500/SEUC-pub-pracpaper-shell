@@ -189,7 +189,7 @@ h3 { font-size: 0.95rem; }
   transition: background-color 180ms var(--ease);
 }
 .tree-item:hover { background: color-mix(in srgb, var(--fill) 80%, transparent); }
-.tree-item.selected, .tree-item.partial {
+.tree-item.selected {
   background: var(--accent-soft);
 }
 .tree-item:focus-visible {
@@ -255,6 +255,21 @@ h3 { font-size: 0.95rem; }
   font-size: 0.8rem;
   white-space: nowrap;
 }
+.tree-name mark {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.rail-head, .rail-tools, .tree-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rail-head { justify-content: space-between; }
+.rail-scope { color: var(--muted); font-size: 0.86rem; }
+.tree-search input { flex: 1; min-height: 44px; }
+.rail-tools .ghost.compact { min-height: 36px; }
 .rail-row, .rail-section {
   width: 100%;
   text-align: left;

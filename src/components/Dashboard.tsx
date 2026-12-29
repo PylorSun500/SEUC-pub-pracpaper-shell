@@ -1,5 +1,9 @@
-import { useState } from 'react'
-import type { ChapterTreeNode } from '../lib/chapterTree'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  countTreeNodes,
+  filterTreeForSearch,
+  type ChapterTreeNode,
+} from '../lib/chapterTree'
 import type {
   AppSettings,
   PracticeMode,
@@ -28,6 +32,9 @@ type Props = {
   onStatusFilter: (status: StatusFilter) => void
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
+  onClearSelection: () => void
+  onExpandAll: () => void
+  onCollapseAll: () => void
   onStart: (mode: PracticeMode) => void
   onSync: (force: boolean) => void
   onOpenSettings: () => void
@@ -73,13 +80,30 @@ export function Dashboard({
   onStatusFilter,
   onToggleSelect,
   onToggleExpand,
+  onClearSelection,
+  onExpandAll,
+  onCollapseAll,
   onStart,
   onSync,
   onOpenSettings,
   onOpenDiagnostics,
 }: Props) {
   const [mode, setMode] = useState<PracticeMode>('sequential')
+  const [query, setQuery] = useState('')
   const overall = statsFor(questions, progress)
+  const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
+  const searching = query.trim().length > 0
+  const searchResult = useMemo(
+    () => (searching ? filterTreeForSearch(chapterTree, query) : null),
+    [chapterTree, query, searching],
+  )
+  const visibleTree = searchResult?.nodes ?? chapterTree
+  const visibleExpanded = searchResult?.expanded ?? expandedIds
+  const selectedSectionCount = selectedSections.length
+
+  useEffect(() => {
+    setQuery('')
+  }, [chapterTree])
 
   return (
     <div className="page">
@@ -187,12 +211,50 @@ export function Dashboard({
       </section>
 
       <section className="card rail">
-        <h2>章节</h2>
+        <div className="rail-head">
+          <h2>章节</h2>
+          <div className="rail-tools">
+            <span className="rail-scope">{selectedSectionCount === 0 ? '全部' : selectedSectionCount}</span>
+            {selectedSectionCount > 0 ? (
+              <button type="button" className="ghost compact" onClick={onClearSelection}>
+                清空
+              </button>
+            ) : null}
+            <button type="button" className="ghost compact" onClick={onExpandAll} aria-label="全部展开">
+              展开
+            </button>
+            <button type="button" className="ghost compact" onClick={onCollapseAll} aria-label="全部收起">
+              收起
+            </button>
+          </div>
+        </div>
+        {nodeCount > 20 ? (
+          <div className="tree-search">
+            <input
+              value={query}
+              placeholder="搜索"
+              aria-label="搜索章节"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {query ? (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="清除搜索"
+                onClick={() => setQuery('')}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <ChapterTree
-          nodes={chapterTree}
+          nodes={visibleTree}
           selected={selectedSections}
-          expanded={expandedIds}
+          expanded={visibleExpanded}
           progress={progress}
+          query={query}
+          matchIds={searchResult?.matchIds ?? []}
           onToggleSelect={onToggleSelect}
           onToggleExpand={onToggleExpand}
         />

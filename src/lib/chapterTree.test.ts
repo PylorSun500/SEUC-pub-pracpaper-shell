@@ -3,7 +3,10 @@ import type { ParsedFile, Question } from '../types'
 import {
   buildChapterTree,
   compareNaturalName,
+  countTreeNodes,
+  filterTreeForSearch,
   folderIds,
+  highlightMatch,
   nodeSelection,
   pruneTreePrefs,
   toggleNodeSelection,
@@ -131,5 +134,30 @@ describe('pruneTreePrefs', () => {
   it('expands only top-level folders by default', () => {
     const tree = buildChapterTree([file('专题/1.卷一/基础/1.入门.md', '入门')])
     expect(pruneTreePrefs([], null, tree).expanded).toEqual(['专题'])
+  })
+})
+
+describe('tree search', () => {
+  it('keeps matching nodes with ancestors and highlights the query', () => {
+    const tree = buildChapterTree([
+      file('示例章节/1.综合练习.md', '综合练习'),
+      file('示例章节/2.判断补充.md', '判断补充'),
+      file('2.示例进阶/1.基础/1.补充练习.md', '补充练习'),
+    ])
+    expect(countTreeNodes(tree)).toBe(6)
+    const result = filterTreeForSearch(tree, '综合')
+    expect(result.matchIds).toEqual(['示例章节/1.综合练习.md'])
+    expect(result.expanded).toEqual(['示例章节'])
+    expect(result.nodes.map((node) => node.name)).toEqual(['示例章节'])
+    expect(result.nodes[0]?.children.map((node) => node.name)).toEqual(['综合练习'])
+    expect(highlightMatch('综合练习', '综合')).toEqual([
+      { text: '综合', match: true },
+      { text: '练习', match: false },
+    ])
+  })
+
+  it('returns no nodes when nothing matches', () => {
+    const tree = buildChapterTree([file('示例章节/1.综合练习.md', '综合练习')])
+    expect(filterTreeForSearch(tree, '不存在').nodes).toEqual([])
   })
 })
