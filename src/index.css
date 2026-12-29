@@ -86,6 +86,17 @@ h3 { font-size: 0.95rem; }
 }
 .row.wrap, .chip-row { flex-wrap: wrap; }
 .topbar { margin-bottom: 18px; flex-wrap: wrap; }
+.update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .subject-switch { flex: 1 1 auto; justify-content: center; }
 .subject-menu { display: none; position: relative; }
 .subject-menu-btn {

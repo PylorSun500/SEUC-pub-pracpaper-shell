@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Android signing material stays out of the public repo
+*.jks
+*.keystore
+android/keystore.properties
+keystore.properties
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

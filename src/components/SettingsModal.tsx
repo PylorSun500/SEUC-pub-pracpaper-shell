@@ -12,6 +12,8 @@ type Props = {
   onClearCache: () => void
   onExport: () => void
   onImport: (file: File) => void
+  showUpdateCheck?: boolean
+  onCheckUpdate?: () => void
 }
 
 export function SettingsModal({
@@ -23,6 +25,8 @@ export function SettingsModal({
   onClearCache,
   onExport,
   onImport,
+  showUpdateCheck = false,
+  onCheckUpdate,
 }: Props) {
   const [draft, setDraft] = useState(settings)
   const [showToken, setShowToken] = useState(false)
@@ -189,6 +193,11 @@ export function SettingsModal({
               <option value="dark">深色</option>
             </select>
           </label>
+          {showUpdateCheck ? (
+            <button type="button" className="ghost" onClick={onCheckUpdate}>
+              检查更新
+            </button>
+          ) : null}
           <label>
             答题反馈
             <select

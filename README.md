@@ -13,3 +13,33 @@ npm run build
 ```
 
 重新构建后，把 `dist/` 里的文件覆盖到 `docs/`，并保留 `docs/.nojekyll`。
+
+## Android 安装包
+
+网页版继续用 `docs/` 发布。Android 包用同一套页面，不改练习功能。
+
+需要 JDK 21、Android SDK，以及本机保存的签名文件。签名库和密码不要提交到这个公开仓库。以后更新必须继续用同一把钥匙，否则无法覆盖安装。
+
+```bash
+npm install
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleRelease
+```
+
+`android/keystore.properties` 只放在构建机器上，内容示例：
+
+```
+storeFile=/path/to/seuc-quiz-release.jks
+storePassword=...
+keyAlias=shuati
+keyPassword=...
+```
+
+发布更新时：
+
+1. 把 `android/app/build.gradle` 里的 `versionCode` 加 1，并提高 `versionName`。
+2. 用同一签名文件重新打包。
+3. 在 GitHub Releases 新建与 `versionName` 对应的版本，例如 `v1.0.1`，并上传 APK。
+4. 应用启动时会读取最新 Release；发现更高版本后可下载并交给系统安装。
