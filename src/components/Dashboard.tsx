@@ -118,7 +118,7 @@ export function Dashboard({
         </button>
       </section>
 
-      <section className="card">
+      <section className="card filter-card">
         <h2>筛选</h2>
         <div className="chip-row">
           {TYPES.map((type) => (

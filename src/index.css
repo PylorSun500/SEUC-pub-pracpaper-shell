@@ -149,7 +149,10 @@ h3 { font-size: 0.95rem; }
   color: var(--accent-ink);
   border-color: transparent;
 }
-.chip-row, .segmented, .mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip-row, .segmented, .mode-row { display: flex; flex-wrap: wrap; }
+.chip-row { gap: 12px 8px; }
+.segmented, .mode-row { gap: 8px; }
+.filter-card { display: grid; gap: 12px; }
 .segmented button, .mode-pill { border-radius: 999px; padding: 8px 12px; }
 
 .hero { display: grid; gap: 16px; }
