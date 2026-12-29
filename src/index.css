@@ -68,6 +68,40 @@ button, input, select, textarea {
 
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+.stem,
+.case-box,
+.step-list,
+.option-text,
+.feedback-body,
+.warn-list {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.stem *,
+.case-box *,
+.step-list *,
+.option-text *,
+.feedback-body *,
+.warn-list * {
+  -webkit-user-select: text;
+  user-select: text;
+}
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.55rem; letter-spacing: -0.03em; color: var(--ink); }
 h2 { font-size: 1.05rem; }

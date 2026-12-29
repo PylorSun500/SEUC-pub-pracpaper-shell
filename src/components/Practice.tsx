@@ -6,6 +6,13 @@ import { TYPE_LABEL } from '../types'
 import { Icon } from './Icon'
 import { MarkdownText } from './MarkdownText'
 
+function selectionInside(element: HTMLElement): boolean {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return false
+  const node = selection.anchorNode
+  return Boolean(node && element.contains(node))
+}
+
 type SessionAnswer = {
   given: string
   revealed: boolean
@@ -314,7 +321,10 @@ export function Practice({
                   key={option.key}
                   type="button"
                   className={`option ${state}`}
-                  onClick={() => chooseOption(option.key)}
+                  onClick={(event) => {
+                    if (selectionInside(event.currentTarget)) return
+                    chooseOption(option.key)
+                  }}
                 >
                   <span className="option-key">{option.key}</span>
                   <MarkdownText className="option-text" text={option.text} />
