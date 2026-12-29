@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ParsedFile, Question } from '../types'
+import { parseMarkdownFile } from '../parser/parseMarkdown'
+import { ENGLISH_DEMO_FILES } from '../data/englishDemoMarkdown'
 import {
   buildChapterTree,
   compareNaturalName,
@@ -83,6 +85,14 @@ describe('buildChapterTree', () => {
     expect(tree[0]?.children[0]?.children[0]?.name).toBe('基础')
     expect(tree[0]?.children[0]?.children[0]?.children[0]?.path).toBe('专题/1.卷一/基础/1.入门.md')
     expect(tree[0]?.filePaths).toHaveLength(2)
+  })
+
+  it('adds english explanation tags under the topic file', () => {
+    const parsed = parseMarkdownFile(ENGLISH_DEMO_FILES[0]!.path, ENGLISH_DEMO_FILES[0]!.content)
+    const tree = buildChapterTree([parsed])
+    expect(tree[0]?.name).toBe('markdown')
+    const fileNode = tree[0]?.children[0]?.children[0]
+    expect(fileNode?.children.map((node) => node.name)).toEqual(['1.4.1', '2.1.2'])
   })
 
   it('places root files as top-level leaves', () => {

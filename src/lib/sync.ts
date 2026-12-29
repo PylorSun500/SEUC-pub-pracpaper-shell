@@ -2,20 +2,22 @@ import { parseMarkdownFile } from '../parser/parseMarkdown'
 import type { CachedFile, ParsedFile, RepoSettings, SyncMeta } from '../types'
 import { clearFileCache, deleteCachedFile, readAllCachedFiles, readCachedFile, writeCachedFile } from './cache'
 import { fetchBlobText, listMarkdownFiles } from './github'
+import type { SubjectId } from './subjects'
 
 export type SyncResult = {
   files: ParsedFile[]
   meta: SyncMeta
 }
 
-export async function loadCachedBank(): Promise<ParsedFile[]> {
-  const cached = await readAllCachedFiles()
+export async function loadCachedBank(subject: SubjectId): Promise<ParsedFile[]> {
+  const cached = await readAllCachedFiles(subject)
   return cached
     .map((item) => item.parsed)
     .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'))
 }
 
 export async function syncQuestionBank(
+  subject: SubjectId,
   settings: RepoSettings,
   options: { force?: boolean; onProgress?: (message: string) => void } = {},
 ): Promise<SyncResult> {
@@ -26,17 +28,17 @@ export async function syncQuestionBank(
   options.onProgress?.('正在读取目录')
   const listing = await listMarkdownFiles(settings)
   const keep = new Set(listing.files.map((file) => file.relativePath))
-  const existing = await readAllCachedFiles()
+  const existing = await readAllCachedFiles(subject)
 
   for (const item of existing) {
-    if (!keep.has(item.path)) await deleteCachedFile(item.path)
+    if (!keep.has(item.path)) await deleteCachedFile(subject, item.path)
   }
 
   const parsedFiles: ParsedFile[] = []
 
   for (const [index, file] of listing.files.entries()) {
     options.onProgress?.(`正在读取 ${index + 1} / ${listing.files.length}`)
-    const cached = options.force ? undefined : await readCachedFile(file.relativePath)
+    const cached = options.force ? undefined : await readCachedFile(subject, file.relativePath)
     if (cached && cached.sha === file.sha) {
       parsedFiles.push(cached.parsed)
       continue
@@ -50,7 +52,7 @@ export async function syncQuestionBank(
       parsed,
       fetchedAt: Date.now(),
     }
-    await writeCachedFile(record)
+    await writeCachedFile(subject, record)
     parsedFiles.push(parsed)
   }
 
@@ -68,6 +70,6 @@ export async function syncQuestionBank(
   }
 }
 
-export async function resetQuestionCache(): Promise<void> {
-  await clearFileCache()
+export async function resetQuestionCache(subject: SubjectId): Promise<void> {
+  await clearFileCache(subject)
 }

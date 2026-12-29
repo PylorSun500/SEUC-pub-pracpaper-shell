@@ -1,10 +1,11 @@
 import type { AppSettings, ProgressState, SyncMeta } from '../types'
-import { DEFAULT_REPO } from '../types'
+import { DEFAULT_SUBJECT, defaultSubjectRepos, SUBJECTS, type SubjectId } from './subjects'
 
 const SETTINGS_KEY = 'quiz-practice-settings'
-const PROGRESS_KEY = 'quiz-practice-progress'
-const SYNC_KEY = 'quiz-practice-sync'
-const TREE_KEY = 'quiz-practice-chapter-tree'
+const SUBJECT_KEY = 'quiz-practice-subject'
+const LEGACY_PROGRESS_KEY = 'quiz-practice-progress'
+const LEGACY_SYNC_KEY = 'quiz-practice-sync'
+const LEGACY_TREE_KEY = 'quiz-practice-chapter-tree'
 
 export type ChapterTreePrefs = {
   expanded: string[] | null
@@ -20,7 +21,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   source: 'demo',
   theme: 'system',
   feedbackMode: 'instant',
-  repo: { ...DEFAULT_REPO },
+  token: '',
+  subjects: defaultSubjectRepos(),
 }
 
 export const EMPTY_PROGRESS: ProgressState = {
@@ -38,6 +40,16 @@ export const EMPTY_SYNC: SyncMeta = {
   message: '',
 }
 
+function progressKey(subject: SubjectId): string {
+  return `quiz-practice-progress:${subject}`
+}
+function syncKey(subject: SubjectId): string {
+  return `quiz-practice-sync:${subject}`
+}
+function treeKey(subject: SubjectId): string {
+  return `quiz-practice-chapter-tree:${subject}`
+}
+
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -48,12 +60,60 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
+export function migrateLegacyStorage(): void {
+  if (!localStorage.getItem(progressKey('it')) && localStorage.getItem(LEGACY_PROGRESS_KEY)) {
+    localStorage.setItem(progressKey('it'), localStorage.getItem(LEGACY_PROGRESS_KEY)!)
+  }
+  if (!localStorage.getItem(syncKey('it')) && localStorage.getItem(LEGACY_SYNC_KEY)) {
+    localStorage.setItem(syncKey('it'), localStorage.getItem(LEGACY_SYNC_KEY)!)
+  }
+  if (!localStorage.getItem(treeKey('it')) && localStorage.getItem(LEGACY_TREE_KEY)) {
+    localStorage.setItem(treeKey('it'), localStorage.getItem(LEGACY_TREE_KEY)!)
+  }
+}
+
+export function loadSubjectId(): SubjectId {
+  const raw = localStorage.getItem(SUBJECT_KEY)
+  return SUBJECTS.some((item) => item.id === raw) ? (raw as SubjectId) : DEFAULT_SUBJECT
+}
+
+export function saveSubjectId(subject: SubjectId): void {
+  localStorage.setItem(SUBJECT_KEY, subject)
+}
+
 export function loadSettings(): AppSettings {
-  const stored = readJson<AppSettings>(SETTINGS_KEY, DEFAULT_SETTINGS)
+  migrateLegacyStorage()
+  const stored = readJson<AppSettings & { repo?: { owner?: string; repo?: string; branch?: string; basePath?: string; token?: string } }>(
+    SETTINGS_KEY,
+    DEFAULT_SETTINGS,
+  )
+  const subjects = defaultSubjectRepos()
+  for (const subject of SUBJECTS) {
+    const incoming = stored.subjects?.[subject.id]
+    if (incoming) {
+      subjects[subject.id] = {
+        ...subjects[subject.id],
+        ...incoming,
+        includes: incoming.includes?.length ? incoming.includes : subjects[subject.id].includes,
+        excludes: incoming.excludes ?? subjects[subject.id].excludes,
+      }
+    }
+  }
+  if (stored.repo) {
+    subjects.it = {
+      ...subjects.it,
+      owner: stored.repo.owner ?? subjects.it.owner,
+      repo: stored.repo.repo ?? subjects.it.repo,
+      branch: stored.repo.branch ?? subjects.it.branch,
+      includes: stored.repo.basePath ? [stored.repo.basePath] : subjects.it.includes,
+      treeRoot: stored.repo.basePath ?? subjects.it.treeRoot,
+    }
+  }
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
-    repo: { ...DEFAULT_REPO, ...stored.repo },
+    token: stored.token || stored.repo?.token || '',
+    subjects,
   }
 }
 
@@ -61,8 +121,14 @@ export function saveSettings(settings: AppSettings): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
 }
 
-export function loadProgress(): ProgressState {
-  const stored = readJson<ProgressState>(PROGRESS_KEY, EMPTY_PROGRESS)
+export function repoForSubject(settings: AppSettings, subject: SubjectId) {
+  const repo = settings.subjects[subject] ?? defaultSubjectRepos()[subject]
+  return { ...repo, token: settings.token }
+}
+
+export function loadProgress(subject: SubjectId): ProgressState {
+  migrateLegacyStorage()
+  const stored = readJson<ProgressState>(progressKey(subject), EMPTY_PROGRESS)
   return {
     records: stored.records ?? {},
     wrongIds: stored.wrongIds ?? [],
@@ -71,54 +137,65 @@ export function loadProgress(): ProgressState {
   }
 }
 
-export function saveProgress(progress: ProgressState): void {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
+export function saveProgress(subject: SubjectId, progress: ProgressState): void {
+  localStorage.setItem(progressKey(subject), JSON.stringify(progress))
 }
 
-export function loadSyncMeta(): SyncMeta {
-  return readJson<SyncMeta>(SYNC_KEY, EMPTY_SYNC)
+export function loadSyncMeta(subject: SubjectId): SyncMeta {
+  migrateLegacyStorage()
+  return readJson<SyncMeta>(syncKey(subject), EMPTY_SYNC)
 }
 
-export function saveSyncMeta(meta: SyncMeta): void {
-  localStorage.setItem(SYNC_KEY, JSON.stringify(meta))
+export function saveSyncMeta(subject: SubjectId, meta: SyncMeta): void {
+  localStorage.setItem(syncKey(subject), JSON.stringify(meta))
 }
 
-export function loadChapterTreePrefs(): ChapterTreePrefs {
-  const stored = readJson<ChapterTreePrefs>(TREE_KEY, EMPTY_TREE_PREFS)
+export function loadChapterTreePrefs(subject: SubjectId): ChapterTreePrefs {
+  migrateLegacyStorage()
+  const stored = readJson<ChapterTreePrefs>(treeKey(subject), EMPTY_TREE_PREFS)
   return {
     expanded: Array.isArray(stored.expanded) ? stored.expanded : null,
     selected: Array.isArray(stored.selected) ? stored.selected : [],
   }
 }
 
-export function saveChapterTreePrefs(prefs: ChapterTreePrefs): void {
-  localStorage.setItem(TREE_KEY, JSON.stringify(prefs))
+export function saveChapterTreePrefs(subject: SubjectId, prefs: ChapterTreePrefs): void {
+  localStorage.setItem(treeKey(subject), JSON.stringify(prefs))
 }
 
-export function exportBackup(settings: AppSettings, progress: ProgressState): string {
+export function exportBackup(
+  settings: AppSettings,
+  progressBySubject: Record<string, ProgressState>,
+): string {
   return JSON.stringify(
     {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       settings: {
         ...settings,
-        repo: { ...settings.repo, token: '' },
+        token: '',
       },
-      progress,
+      progressBySubject,
     },
     null,
     2,
   )
 }
 
-export function importBackup(raw: string): { settings?: AppSettings; progress?: ProgressState } {
+export function importBackup(raw: string): {
+  settings?: AppSettings
+  progress?: ProgressState
+  progressBySubject?: Record<string, ProgressState>
+} {
   const data = JSON.parse(raw) as {
     settings?: AppSettings
     progress?: ProgressState
+    progressBySubject?: Record<string, ProgressState>
   }
   return {
     settings: data.settings,
     progress: data.progress,
+    progressBySubject: data.progressBySubject,
   }
 }
 

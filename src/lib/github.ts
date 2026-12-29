@@ -1,4 +1,4 @@
-import { filterMarkdownPaths, toRepoPath } from './paths'
+import { filterSubjectPaths, toTreePath } from './paths'
 import type { RepoSettings } from '../types'
 
 const API = 'https://api.github.com'
@@ -80,22 +80,20 @@ export async function listMarkdownFiles(settings: RepoSettings): Promise<{
   )
 
   const blobs = tree.tree.filter((item) => item.type === 'blob')
-  const relative = filterMarkdownPaths(
+  const repoPaths = filterSubjectPaths(
     blobs.map((item) => item.path),
-    settings.basePath,
+    settings.includes,
+    settings.excludes,
   )
   const shaByRepoPath = new Map(blobs.map((item) => [item.path, item.sha]))
 
   return {
     truncated: tree.truncated,
-    files: relative.map((relativePath) => {
-      const repoPath = toRepoPath(settings.basePath, relativePath)
-      return {
-        relativePath,
-        repoPath,
-        sha: shaByRepoPath.get(repoPath) ?? '',
-      }
-    }),
+    files: repoPaths.map((repoPath) => ({
+      relativePath: toTreePath(settings.treeRoot, repoPath),
+      repoPath,
+      sha: shaByRepoPath.get(repoPath) ?? '',
+    })),
   }
 }
 

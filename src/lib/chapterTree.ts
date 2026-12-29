@@ -40,8 +40,35 @@ function sortNodes(nodes: ChapterTreeNode[]): ChapterTreeNode[] {
     )
 }
 
+function attachTagChildren(fileNode: ChapterTreeNode, file: ParsedFile): void {
+  const tags = [...new Set(file.questions.map((question) => question.tag).filter((tag): tag is string => Boolean(tag)))]
+  if (tags.length === 0) return
+  fileNode.kind = 'folder'
+  fileNode.children = tags.sort(compareNaturalName).map((tag) => ({
+    id: `${file.path}#${tag}`,
+    name: tag,
+    kind: 'file' as const,
+    path: `${file.path}#${tag}`,
+    children: [],
+    filePaths: [`${file.path}#${tag}`],
+    questions: file.questions.filter((question) => question.tag === tag),
+  }))
+  const untagged = file.questions.filter((question) => !question.tag)
+  if (untagged.length) {
+    fileNode.children.push({
+      id: `${file.path}#`,
+      name: file.title || file.section,
+      kind: 'file',
+      path: file.path,
+      children: [],
+      filePaths: [file.path],
+      questions: untagged,
+    })
+  }
+}
+
 function collect(node: ChapterTreeNode): void {
-  if (node.kind === 'file') {
+  if (node.kind === 'file' && node.children.length === 0) {
     node.filePaths = node.path ? [node.path] : []
     return
   }
@@ -88,6 +115,7 @@ export function buildChapterTree(files: ParsedFile[]): ChapterTreeNode[] {
       }
       current = child
     }
+    attachTagChildren(current, file)
   }
 
   const sorted = sortNodes(root.children)

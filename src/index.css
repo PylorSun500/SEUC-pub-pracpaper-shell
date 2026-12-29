@@ -85,7 +85,10 @@ h3 { font-size: 0.95rem; }
   gap: 12px;
 }
 .row.wrap, .chip-row { flex-wrap: wrap; }
-.topbar { margin-bottom: 18px; }
+.topbar { margin-bottom: 18px; flex-wrap: wrap; }
+.subject-switch { flex: 1 1 auto; justify-content: center; }
+.subject-repo { padding: 10px 0; border-top: 1px solid var(--line); }
+.practice-subject { display: none; margin-bottom: 10px; }
 .brand {
   border: 0;
   background: transparent;
@@ -499,6 +502,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .tree-item { padding-right: 4px; }
   .tree-meta { gap: 6px; font-size: 0.76rem; }
   .is-practice .topbar { display: none; }
+  .is-practice .practice-subject { display: block; }
+  .topbar .subject-switch { order: 3; width: 100%; }
   .practice-page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
   .practice-top { grid-template-columns: auto 1fr auto auto; }
   .mobile-settings { display: inline-flex; }

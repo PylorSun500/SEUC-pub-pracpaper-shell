@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SUBJECTS } from '../lib/subjects'
 import type { AppSettings, FeedbackMode, SourceMode, ThemeMode } from '../types'
 import { Icon } from './Icon'
 
@@ -41,8 +42,14 @@ export function SettingsModal({
   }, [open, onClose])
   if (!open) return null
 
-  const updateRepo = (patch: Partial<AppSettings['repo']>) => {
-    setDraft((prev) => ({ ...prev, repo: { ...prev.repo, ...patch } }))
+  const updateSubject = (id: string, patch: Partial<AppSettings['subjects'][string]>) => {
+    setDraft((prev) => ({
+      ...prev,
+      subjects: {
+        ...prev.subjects,
+        [id]: { ...prev.subjects[id]!, ...patch },
+      },
+    }))
   }
 
   return (
@@ -81,22 +88,50 @@ export function SettingsModal({
 
         <section className="stack">
           <h3>仓库</h3>
-          <label>
-            仓库所有者
-            <input value={draft.repo.owner} onChange={(e) => updateRepo({ owner: e.target.value })} />
-          </label>
-          <label>
-            仓库名
-            <input value={draft.repo.repo} onChange={(e) => updateRepo({ repo: e.target.value })} />
-          </label>
-          <label>
-            分支
-            <input value={draft.repo.branch} onChange={(e) => updateRepo({ branch: e.target.value })} />
-          </label>
-          <label>
-            题库路径
-            <input value={draft.repo.basePath} onChange={(e) => updateRepo({ basePath: e.target.value })} />
-          </label>
+          {SUBJECTS.map((subject) => {
+            const repo = draft.subjects[subject.id]!
+            return (
+              <div key={subject.id} className="stack subject-repo">
+                <h3>{subject.label}</h3>
+                <label>
+                  仓库所有者
+                  <input value={repo.owner} onChange={(e) => updateSubject(subject.id, { owner: e.target.value })} />
+                </label>
+                <label>
+                  仓库名
+                  <input value={repo.repo} onChange={(e) => updateSubject(subject.id, { repo: e.target.value })} />
+                </label>
+                <label>
+                  分支
+                  <input value={repo.branch} onChange={(e) => updateSubject(subject.id, { branch: e.target.value })} />
+                </label>
+                <label>
+                  收入路径
+                  <textarea
+                    rows={2}
+                    value={repo.includes.join('\n')}
+                    onChange={(e) =>
+                      updateSubject(subject.id, {
+                        includes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  排除路径
+                  <textarea
+                    rows={2}
+                    value={repo.excludes.join('\n')}
+                    onChange={(e) =>
+                      updateSubject(subject.id, {
+                        excludes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+            )
+          })}
           <label>
             访问令牌
             <div className="token-field">
@@ -104,8 +139,8 @@ export function SettingsModal({
                 type={showToken ? 'text' : 'password'}
                 autoComplete="off"
                 placeholder="粘贴令牌"
-                value={draft.repo.token}
-                onChange={(e) => updateRepo({ token: e.target.value })}
+                value={draft.token}
+                onChange={(e) => setDraft((prev) => ({ ...prev, token: e.target.value }))}
               />
               <button
                 type="button"

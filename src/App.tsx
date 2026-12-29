@@ -16,13 +16,17 @@ import {
   loadChapterTreePrefs,
   loadProgress,
   loadSettings,
+  loadSubjectId,
   loadSyncMeta,
+  repoForSubject,
   saveChapterTreePrefs,
   saveProgress,
   saveSettings,
+  saveSubjectId,
   saveSyncMeta,
   toggleId,
 } from './lib/storage'
+import { SUBJECTS, type SubjectId } from './lib/subjects'
 import type {
   AppSettings,
   ParsedFile,
@@ -30,7 +34,6 @@ import type {
   ProgressState,
   Question,
   QuestionType,
-  RepoSettings,
   StatusFilter,
   SyncMeta,
 } from './types'
@@ -38,16 +41,26 @@ import './index.css'
 
 type View = 'home' | 'practice'
 
+function questionSelected(question: Question, selected: string[]): boolean {
+  if (!selected.length) return true
+  if (selected.includes(question.filePath)) return true
+  if (question.tag && selected.includes(`${question.filePath}#${question.tag}`)) return true
+  return false
+}
+
 export default function App() {
+  const [subject, setSubject] = useState<SubjectId>(() => loadSubjectId())
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
-  const [progress, setProgress] = useState<ProgressState>(() => loadProgress())
-  const [sync, setSync] = useState<SyncMeta>(() => loadSyncMeta())
-  const [files, setFiles] = useState<ParsedFile[]>(() => (loadSettings().source === 'demo' ? loadDemoBank() : []))
+  const [progress, setProgress] = useState<ProgressState>(() => loadProgress(loadSubjectId()))
+  const [sync, setSync] = useState<SyncMeta>(() => loadSyncMeta(loadSubjectId()))
+  const [files, setFiles] = useState<ParsedFile[]>(() =>
+    loadSettings().source === 'demo' ? loadDemoBank(loadSubjectId()) : [],
+  )
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs())
+  const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
   const [session, setSession] = useState<{ questions: Question[]; mode: PracticeMode } | null>(null)
   const [toast, setToast] = useState('')
@@ -67,22 +80,26 @@ export default function App() {
   }, [settings])
 
   useEffect(() => {
-    saveProgress(progress)
-  }, [progress])
+    saveProgress(subject, progress)
+  }, [progress, subject])
 
   useEffect(() => {
-    saveSyncMeta(sync)
-  }, [sync])
+    saveSyncMeta(subject, sync)
+  }, [sync, subject])
+
+  useEffect(() => {
+    saveSubjectId(subject)
+  }, [subject])
 
   useEffect(() => {
     if (settings.source === 'demo') {
-      setFiles(loadDemoBank())
+      setFiles(loadDemoBank(subject))
       return
     }
-    void loadCachedBank().then((cached) => {
-      if (cached.length) setFiles(cached)
+    void loadCachedBank(subject).then((cached) => {
+      setFiles(cached)
     })
-  }, [settings.source])
+  }, [settings.source, subject])
 
   const questions = useMemo(() => flattenQuestions(files), [files])
   const chapterTree = useMemo(() => buildChapterTree(files), [files])
@@ -93,15 +110,15 @@ export default function App() {
   const warnings = useMemo(() => collectBankWarnings(files), [files])
 
   useEffect(() => {
-    saveChapterTreePrefs({ selected: prunedTree.selected, expanded: prunedTree.expanded })
-  }, [prunedTree])
+    saveChapterTreePrefs(subject, { selected: prunedTree.selected, expanded: prunedTree.expanded })
+  }, [prunedTree, subject])
   const dark =
     settings.theme === 'dark' ||
     (settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   const filtered = useMemo(() => {
     return questions.filter((question) => {
-      if (prunedTree.selected.length && !prunedTree.selected.includes(question.filePath)) return false
+      if (!questionSelected(question, prunedTree.selected)) return false
       if (selectedTypes.length && !selectedTypes.includes(question.type)) return false
       if (statusFilter === 'unseen' && progress.records[question.id]) return false
       if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
@@ -115,10 +132,22 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2400)
   }
 
-  async function handleSync(force: boolean, repo: RepoSettings = settings.repo) {
+  function switchSubject(next: SubjectId) {
+    if (next === subject) return
+    setSubject(next)
+    setProgress(loadProgress(next))
+    setSync(loadSyncMeta(next))
+    setTreePrefs(loadChapterTreePrefs(next))
+    setSelectedTypes([])
+    setStatusFilter('all')
+    setView('home')
+    setSession(null)
+  }
+
+  async function handleSync(force: boolean, nextSettings: AppSettings = settings, nextSubject: SubjectId = subject) {
     setSync((prev) => ({ ...prev, status: 'syncing', message: force ? '正在重新读取' : '正在读取' }))
     try {
-      const result = await syncQuestionBank(repo, {
+      const result = await syncQuestionBank(nextSubject, repoForSubject(nextSettings, nextSubject), {
         force,
         onProgress: (message) => setSync((prev) => ({ ...prev, status: 'syncing', message })),
       })
@@ -167,12 +196,28 @@ export default function App() {
     setSettings((prev) => ({ ...prev, theme: nextDark ? 'dark' : 'light' }))
   }
 
+  const subjectSwitch = (
+    <div className="segmented subject-switch" role="tablist" aria-label="科目">
+      {SUBJECTS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={subject === item.id ? 'active' : ''}
+          onClick={() => switchSubject(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className={`app-shell ${view === 'practice' && session ? 'is-practice' : ''}`}>
       <header className="topbar">
         <button type="button" className="brand" onClick={() => setView('home')}>
           <span>刷题本</span>
         </button>
+        {subjectSwitch}
         <div className="row">
           <button type="button" className="ghost" onClick={() => setDiagnosticsOpen(true)}>
             <Icon name="check-list" size={18} />
@@ -228,39 +273,42 @@ export default function App() {
           onOpenDiagnostics={() => setDiagnosticsOpen(true)}
         />
       ) : (
-        <Practice
-          questions={session.questions}
-          mode={session.mode}
-          feedbackMode={settings.feedbackMode}
-          progress={progress}
-          onExit={() => {
-            setView('home')
-            setSession(null)
-          }}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onRetryWrong={() => {
-            setView('home')
-            setSession(null)
-            window.setTimeout(() => startPractice('wrong'), 0)
-          }}
-          onRecord={recordAnswer}
-          onToggleBookmark={(id) =>
-            setProgress((prev) => ({
-              ...prev,
-              bookmarkIds: toggleId(prev.bookmarkIds, id, !prev.bookmarkIds.includes(id)),
-            }))
-          }
-          onToggleMastered={(id) =>
-            setProgress((prev) => {
-              const on = !prev.masteredIds.includes(id)
-              return {
+        <>
+          <div className="practice-subject">{subjectSwitch}</div>
+          <Practice
+            questions={session.questions}
+            mode={session.mode}
+            feedbackMode={settings.feedbackMode}
+            progress={progress}
+            onExit={() => {
+              setView('home')
+              setSession(null)
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onRetryWrong={() => {
+              setView('home')
+              setSession(null)
+              window.setTimeout(() => startPractice('wrong'), 0)
+            }}
+            onRecord={recordAnswer}
+            onToggleBookmark={(id) =>
+              setProgress((prev) => ({
                 ...prev,
-                masteredIds: toggleId(prev.masteredIds, id, on),
-                wrongIds: on ? prev.wrongIds.filter((item) => item !== id) : prev.wrongIds,
-              }
-            })
-          }
-        />
+                bookmarkIds: toggleId(prev.bookmarkIds, id, !prev.bookmarkIds.includes(id)),
+              }))
+            }
+            onToggleMastered={(id) =>
+              setProgress((prev) => {
+                const on = !prev.masteredIds.includes(id)
+                return {
+                  ...prev,
+                  masteredIds: toggleId(prev.masteredIds, id, on),
+                  wrongIds: on ? prev.wrongIds.filter((item) => item !== id) : prev.wrongIds,
+                }
+              })
+            }
+          />
+        </>
       )}
 
       <SettingsModal
@@ -270,25 +318,27 @@ export default function App() {
         onSave={(next) => {
           setSettings(next)
           if (next.source === 'github') {
-            void handleSync(false, next.repo)
+            void handleSync(false, next, subject)
             showToast('正在读取题库')
           } else {
             showToast('已保存')
           }
         }}
         onClearToken={() => {
-          setSettings((prev) => ({ ...prev, repo: { ...prev.repo, token: '' } }))
+          setSettings((prev) => ({ ...prev, token: '' }))
           showToast('已清除令牌')
         }}
         onClearCache={() => {
-          void resetQuestionCache().then(() => {
+          void resetQuestionCache(subject).then(() => {
             if (settings.source === 'github') setFiles([])
             setSync(EMPTY_SYNC)
             showToast('已清除题目')
           })
         }}
         onExport={() => {
-          const blob = new Blob([exportBackup(settings, progress)], { type: 'application/json' })
+          const progressBySubject = Object.fromEntries(SUBJECTS.map((item) => [item.id, loadProgress(item.id)]))
+          progressBySubject[subject] = progress
+          const blob = new Blob([exportBackup(settings, progressBySubject)], { type: 'application/json' })
           const url = URL.createObjectURL(blob)
           const link = document.createElement('a')
           link.href = url
@@ -300,12 +350,21 @@ export default function App() {
           void file.text().then((raw) => {
             try {
               const data = importBackup(raw)
-              if (data.progress) setProgress({ ...progress, ...data.progress })
+              if (data.progressBySubject) {
+                for (const item of SUBJECTS) {
+                  const next = data.progressBySubject[item.id]
+                  if (next) saveProgress(item.id, next)
+                }
+                setProgress(data.progressBySubject[subject] ?? progress)
+              } else if (data.progress) {
+                setProgress({ ...progress, ...data.progress })
+              }
               if (data.settings) {
                 setSettings((prev) => ({
                   ...prev,
                   ...data.settings,
-                  repo: { ...prev.repo, ...data.settings?.repo, token: prev.repo.token },
+                  token: prev.token,
+                  subjects: { ...prev.subjects, ...data.settings?.subjects },
                 }))
               }
               showToast('已导入进度')

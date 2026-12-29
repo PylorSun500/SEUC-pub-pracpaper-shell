@@ -4,7 +4,9 @@ import { gradeQuestion } from '../lib/grade'
 import { answersLooselyEqual } from '../lib/normalize'
 import { filterMarkdownPaths } from '../lib/paths'
 import { normalizeAnswerKey } from './answerKey'
-import { classifySection, parseMarkdownFile } from './parseMarkdown'
+import { classifySection, extractExplanationTag, parseMarkdownFile } from './parseMarkdown'
+import { filterSubjectPaths } from '../lib/paths'
+import { ENGLISH_DEMO_FILES } from '../data/englishDemoMarkdown'
 
 const SINGLE = `# 掌握计算机
 
@@ -243,6 +245,50 @@ describe('filterMarkdownPaths', () => {
       '1.计算机基础知识/1.掌握计算机.md',
       '必刷2000题/2.进制及进制转换.md',
     ])
+  })
+})
+
+describe('english parser', () => {
+  it('parses record-id topic questions and explanation tags', () => {
+    const parsed = parseMarkdownFile(ENGLISH_DEMO_FILES[0]!.path, ENGLISH_DEMO_FILES[0]!.content)
+    expect(parsed.questions).toHaveLength(2)
+    expect(parsed.questions[0]?.answerKey).toBe('20261205-04')
+    expect(parsed.questions[0]?.stem).toContain('May I use your MP4')
+    expect(parsed.questions[0]?.tag).toBe('1.4.1')
+    expect(parsed.questions[1]?.tag).toBe('2.1.2')
+    expect(parsed.warnings).toHaveLength(0)
+  })
+
+  it('maps plain numeric answer keys in 专项卷 files', () => {
+    const parsed = parseMarkdownFile(ENGLISH_DEMO_FILES[1]!.path, ENGLISH_DEMO_FILES[1]!.content)
+    expect(parsed.questions).toHaveLength(2)
+    expect(parsed.questions[0]?.answer).toBe('B')
+    expect(parsed.questions[1]?.answer).toBe('C')
+    expect(parsed.questions[0]?.tag).toBe('1.2.1')
+    expect(parsed.warnings).toHaveLength(0)
+  })
+
+  it('extracts dotted explanation tags', () => {
+    expect(extractExplanationTag('1.4.1 实义动词。')).toBe('1.4.1')
+    expect(extractExplanationTag('2.5.1 虚拟条件句（混合虚拟）。')).toBe('2.5.1')
+  })
+})
+
+describe('filterSubjectPaths', () => {
+  it('keeps english include paths and drops excluded files', () => {
+    const filtered = filterSubjectPaths(
+      [
+        '-1x英语错题/markdown/时态/时态.md',
+        '-1x英语错题/专项卷/卷一.md',
+        '-1x英语错题/README.md',
+        '-1x英语错题/参考答案/卷一.md',
+        '-1x英语错题/词组搭配.md',
+        'other/notes.md',
+      ],
+      ['-1x英语错题/markdown', '-1x英语错题/专项卷'],
+      ['README.md', '参考答案', '词组搭配.md'],
+    )
+    expect(filtered).toEqual(['-1x英语错题/专项卷/卷一.md', '-1x英语错题/markdown/时态/时态.md'])
   })
 })
 
