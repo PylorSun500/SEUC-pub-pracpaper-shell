@@ -4,6 +4,7 @@ import { DiagnosticsDrawer } from './components/DiagnosticsDrawer'
 import { Icon } from './components/Icon'
 import { Practice } from './components/Practice'
 import { SettingsModal } from './components/SettingsModal'
+import { SubjectMenu } from './components/SubjectMenu'
 import { useTheme } from './hooks/useTheme'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
 import {
@@ -225,12 +226,13 @@ export default function App() {
           <span>刷题本</span>
         </button>
         {subjectSwitch}
+        <SubjectMenu subject={subject} onSwitch={switchSubject} />
         <div className="row">
           <button type="button" className="ghost" onClick={() => setDiagnosticsOpen(true)}>
             <Icon name="check-list" size={18} />
             格式{warnings.length ? ` ${warnings.length}` : ''}
           </button>
-          <button type="button" className="icon-btn" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
+          <button type="button" className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
           <button type="button" className="ghost" onClick={() => setSettingsOpen(true)}>
@@ -285,7 +287,10 @@ export default function App() {
         />
       ) : (
         <>
-          <div className="practice-subject">{subjectSwitch}</div>
+          <div className="practice-subject">
+            <span className="practice-brand">刷题本</span>
+            <SubjectMenu subject={subject} onSwitch={switchSubject} />
+          </div>
           <Practice
             questions={session.questions}
             mode={session.mode}
