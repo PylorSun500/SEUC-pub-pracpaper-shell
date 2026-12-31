@@ -1,6 +1,6 @@
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dashboard } from './components/Dashboard'
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer'
 import { Icon } from './components/Icon'
@@ -10,6 +10,13 @@ import { SubjectMenu } from './components/SubjectMenu'
 import { useTheme } from './hooks/useTheme'
 import { apkAsset, compareVersions, fetchLatestRelease } from './lib/appUpdate'
 import { flattenQuestions, loadDemoBank, shuffle } from './lib/bank'
+import {
+  keepSessionOnBankSync,
+  reducePracticeSession,
+  type PracticeSessionState,
+  type PracticeSnapshot,
+} from './lib/practiceSessionMachine'
+import { shuffleSessionOptions } from './lib/shuffleOptions'
 import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
@@ -17,13 +24,16 @@ import {
   EMPTY_SYNC,
   exportBackup,
   importBackup,
+  hydratePracticeSession,
   loadChapterTreePrefs,
+  loadPracticeSession,
   loadProgress,
   loadSettings,
   loadSubjectId,
   loadSyncMeta,
   repoForSubject,
   saveChapterTreePrefs,
+  savePracticeSession,
   saveProgress,
   saveSettings,
   saveSubjectId,
@@ -68,8 +78,14 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
-  const [session, setSession] = useState<{ questions: Question[]; mode: PracticeMode } | null>(null)
+  const [sessionState, setSessionState] = useState<PracticeSessionState>(() => hydratePracticeSession(loadSubjectId()))
+  const sessionRef = useRef(sessionState)
+  const subjectRef = useRef(subject)
   const [toast, setToast] = useState('')
+  const [practiceEpoch, setPracticeEpoch] = useState(0)
+  sessionRef.current = sessionState
+  subjectRef.current = subject
+  const session = sessionState.status === 'active' ? sessionState.snapshot : null
 
   useTheme(settings.theme)
 
@@ -173,8 +189,56 @@ export default function App() {
     void checkForUpdate()
   }, [nativeApp])
 
+  function commitSession(next: PracticeSessionState, nextSubject: SubjectId = subjectRef.current) {
+    sessionRef.current = next
+    setSessionState(next)
+    savePracticeSession(nextSubject, next)
+  }
+
+  function persistSession() {
+    savePracticeSession(subjectRef.current, sessionRef.current)
+  }
+
+  function flushSession() {
+    const current = sessionRef.current
+    if (current.status === 'active') {
+      const paused = reducePracticeSession(current, { type: 'PAUSE' })
+      commitSession(paused)
+      setView('home')
+      return
+    }
+    persistSession()
+  }
+
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') persistSession()
+    }
+    const onPageHide = () => persistSession()
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('pagehide', onPageHide)
+    let removeNative: (() => void) | undefined
+    if (nativeApp) {
+      void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) persistSession()
+      }).then((handle) => {
+        removeNative = () => {
+          void handle.remove()
+        }
+      })
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('pagehide', onPageHide)
+      removeNative?.()
+    }
+  }, [nativeApp])
+
   function switchSubject(next: SubjectId) {
     if (next === subject) return
+    if (sessionRef.current.status === 'active') {
+      commitSession(reducePracticeSession(sessionRef.current, { type: 'PAUSE' }))
+    }
     setSubject(next)
     setProgress(loadProgress(next))
     setSync(loadSyncMeta(next))
@@ -182,7 +246,9 @@ export default function App() {
     setSelectedTypes([])
     setStatusFilter('all')
     setView('home')
-    setSession(null)
+    const loaded = loadPracticeSession(next)
+    sessionRef.current = loaded
+    setSessionState(loaded)
   }
 
   async function handleSync(force: boolean, nextSettings: AppSettings = settings, nextSubject: SubjectId = subject) {
@@ -194,6 +260,7 @@ export default function App() {
       })
       setFiles(result.files)
       setSync(result.meta)
+      commitSession(keepSessionOnBankSync(sessionRef.current), nextSubject)
     } catch (error) {
       const message = error instanceof Error ? error.message : '读取失败'
       setSync((prev) => ({ ...prev, status: 'error', message }))
@@ -211,10 +278,48 @@ export default function App() {
       return
     }
     const ordered = mode === 'shuffled' ? shuffle(pool) : pool
-    setSession({ questions: ordered, mode })
+    const questionsForSession = shuffleSessionOptions(ordered, settings.shuffleOptions)
+    commitSession(
+      reducePracticeSession(sessionRef.current, {
+        type: 'START_NEW',
+        snapshot: {
+          questions: questionsForSession,
+          mode,
+          index: 0,
+          shuffleOptions: settings.shuffleOptions,
+          answers: {},
+          draft: '',
+          multi: [],
+          blanks: [],
+          order: [],
+          done: false,
+        },
+      }),
+    )
+    setPracticeEpoch((value) => value + 1)
     setView('practice')
     window.scrollTo(0, 0)
   }
+
+  function resumePractice() {
+    const resumed = reducePracticeSession(sessionRef.current, { type: 'RESUME' })
+    if (resumed.status !== 'active') return
+    commitSession(resumed)
+    setPracticeEpoch((value) => value + 1)
+    setView('practice')
+    window.scrollTo(0, 0)
+  }
+
+  function discardSession() {
+    commitSession(reducePracticeSession(sessionRef.current, { type: 'DISCARD' }))
+    showToast('已删除当前练习')
+  }
+
+  const persistPractice = useCallback((patch: Pick<PracticeSnapshot, 'index' | 'answers' | 'draft' | 'multi' | 'blanks' | 'order' | 'done'>) => {
+    const current = sessionRef.current
+    if (current.status !== 'active') return
+    commitSession(reducePracticeSession(current, { type: 'UPDATE_SESSION', patch }))
+  }, [])
 
   function recordAnswer(question: Question, given: string, correct: boolean, selfGraded: boolean) {
     setProgress((prev) => {
@@ -264,7 +369,14 @@ export default function App() {
       ) : null}
 
       <header className="topbar">
-        <button type="button" className="brand" onClick={() => setView('home')}>
+        <button
+          type="button"
+          className="brand"
+          onClick={() => {
+            if (sessionRef.current.status === 'active') flushSession()
+            else setView('home')
+          }}
+        >
           <span>刷题本</span>
         </button>
         {subjectSwitch}
@@ -321,6 +433,14 @@ export default function App() {
           onExpandAll={() => setTreePrefs((prev) => ({ ...prev, expanded: folderIds(chapterTree) }))}
           onCollapseAll={() => setTreePrefs((prev) => ({ ...prev, expanded: [] }))}
           onStart={startPractice}
+          onResume={resumePractice}
+          onDiscardSession={discardSession}
+          onToggleShuffle={() => setSettings((prev) => ({ ...prev, shuffleOptions: !prev.shuffleOptions }))}
+          resumeProgress={
+            sessionState.status === 'paused' && sessionState.snapshot
+              ? { current: sessionState.snapshot.index + 1, total: sessionState.snapshot.questions.length }
+              : null
+          }
           onSync={(force) => void handleSync(force)}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenDiagnostics={() => setDiagnosticsOpen(true)}
@@ -332,18 +452,25 @@ export default function App() {
             <SubjectMenu subject={subject} onSwitch={switchSubject} />
           </div>
           <Practice
+            key={practiceEpoch}
             questions={session.questions}
             mode={session.mode}
             feedbackMode={settings.feedbackMode}
             progress={progress}
+            initial={session}
+            onSessionChange={persistPractice}
             onExit={() => {
-              setView('home')
-              setSession(null)
+              if (sessionRef.current.snapshot?.done) {
+                commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
+                setView('home')
+                return
+              }
+              flushSession()
             }}
             onOpenSettings={() => setSettingsOpen(true)}
             onRetryWrong={() => {
+              commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
               setView('home')
-              setSession(null)
               window.setTimeout(() => startPractice('wrong'), 0)
             }}
             onRecord={recordAnswer}

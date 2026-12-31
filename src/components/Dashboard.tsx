@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { countTreeNodes, filterTreeForSearch, type ChapterTreeNode } from '../lib/chapterTree'
 import { typeFiltersFor, type SubjectId } from '../lib/subjects'
 import type {
@@ -34,6 +34,10 @@ type Props = {
   onExpandAll: () => void
   onCollapseAll: () => void
   onStart: (mode: PracticeMode) => void
+  onResume: () => void
+  onDiscardSession: () => void
+  onToggleShuffle: () => void
+  resumeProgress: { current: number; total: number } | null
   onSync: (force: boolean) => void
   onOpenSettings: () => void
   onOpenDiagnostics: () => void
@@ -82,12 +86,23 @@ export function Dashboard({
   onExpandAll,
   onCollapseAll,
   onStart,
+  onResume,
+  onDiscardSession,
+  onToggleShuffle,
+  resumeProgress,
   onSync,
   onOpenSettings,
   onOpenDiagnostics,
 }: Props) {
   const [mode, setMode] = useState<PracticeMode>('sequential')
   const [query, setQuery] = useState('')
+  const [confirmNew, setConfirmNew] = useState(false)
+  const [pendingMode, setPendingMode] = useState<PracticeMode>('sequential')
+  const [holdProgress, setHoldProgress] = useState(0)
+  const holdTimer = useRef<number | null>(null)
+  const holdFrame = useRef<number | null>(null)
+  const holdStart = useRef<{ x: number; y: number; at: number } | null>(null)
+  const holdFired = useRef(false)
   const overall = statsFor(questions, progress)
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
   const typeFilters = typeFiltersFor(subject)
@@ -105,6 +120,63 @@ export function Dashboard({
     setQuery('')
   }, [chapterTree])
 
+  useEffect(() => {
+    if (!confirmNew) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConfirmNew(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [confirmNew])
+
+  function clearHold() {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current)
+    if (holdFrame.current) window.cancelAnimationFrame(holdFrame.current)
+    holdTimer.current = null
+    holdFrame.current = null
+    holdStart.current = null
+    setHoldProgress(0)
+  }
+
+  function requestStart(next: PracticeMode) {
+    if (resumeProgress) {
+      setPendingMode(next)
+      setConfirmNew(true)
+      return
+    }
+    onStart(next)
+  }
+
+  function onContinuePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    holdFired.current = false
+    holdStart.current = { x: event.clientX, y: event.clientY, at: performance.now() }
+    const tick = () => {
+      const start = holdStart.current
+      if (!start) return
+      const progress = Math.min(1, (performance.now() - start.at) / 2000)
+      setHoldProgress(progress)
+      if (progress < 1) holdFrame.current = window.requestAnimationFrame(tick)
+    }
+    holdFrame.current = window.requestAnimationFrame(tick)
+    holdTimer.current = window.setTimeout(() => {
+      holdFired.current = true
+      clearHold()
+      onDiscardSession()
+    }, 2000)
+  }
+
+  function onContinuePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = holdStart.current
+    if (!start) return
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) clearHold()
+  }
+
+  function onContinuePointerUp() {
+    const fired = holdFired.current
+    clearHold()
+    if (!fired) onResume()
+  }
+
   return (
     <div className="page">
       <section className="hero card">
@@ -118,7 +190,7 @@ export function Dashboard({
           <span className="stat-pill">
             正确率 <strong>{overall.accuracy}%</strong>
           </span>
-          <button type="button" className="stat-btn" onClick={() => onStart('wrong')}>
+          <button type="button" className="stat-btn" onClick={() => requestStart('wrong')}>
             错题 <strong>{progress.wrongIds.length}</strong>
           </button>
         </div>
@@ -137,11 +209,70 @@ export function Dashboard({
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            className="shuffle-toggle"
+            role="switch"
+            aria-checked={settings.shuffleOptions}
+            onClick={onToggleShuffle}
+          >
+            选项打乱
+            <span className={settings.shuffleOptions ? 'switch on' : 'switch'} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" className="primary" onClick={() => onStart(mode)}>
-          开始练习
-        </button>
+        {resumeProgress ? (
+          <div className="start-row">
+            <button type="button" className="ghost" onClick={() => requestStart(mode)}>
+              开始练习
+            </button>
+            <button
+              type="button"
+              className="primary continue-btn"
+              onPointerDown={onContinuePointerDown}
+              onPointerMove={onContinuePointerMove}
+              onPointerUp={onContinuePointerUp}
+              onPointerCancel={clearHold}
+              onPointerLeave={clearHold}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <span className="continue-fill" style={{ width: `${holdProgress * 100}%` }} />
+              <span className="continue-label">
+                继续练习 · {resumeProgress.current}/{resumeProgress.total}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="primary" onClick={() => onStart(mode)}>
+            开始练习
+          </button>
+        )}
       </section>
+
+      {confirmNew ? (
+        <div className="overlay" onClick={() => setConfirmNew(false)} role="presentation">
+          <div className="modal confirm-modal" role="dialog" aria-labelledby="new-practice-title" onClick={(event) => event.stopPropagation()}>
+            <header className="modal-head">
+              <h2 id="new-practice-title">新开练习</h2>
+            </header>
+            <p className="confirm-copy">当前练习将作废</p>
+            <footer className="modal-foot">
+              <button type="button" className="ghost" onClick={() => setConfirmNew(false)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setConfirmNew(false)
+                  onStart(pendingMode)
+                }}
+              >
+                新开练习
+              </button>
+            </footer>
+          </div>
+        </div>
+      ) : null}
 
       <section className="card filter-card">
         <h2>筛选</h2>
