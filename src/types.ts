@@ -63,6 +63,7 @@ export type AppSettings = {
   source: SourceMode
   theme: ThemeMode
   feedbackMode: FeedbackMode
+  shuffleOptions: boolean
   token: string
   subjects: Record<string, Omit<RepoSettings, 'token'>>
 }

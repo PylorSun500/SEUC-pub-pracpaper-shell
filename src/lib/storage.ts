@@ -1,4 +1,9 @@
 import type { AppSettings, ProgressState, SyncMeta } from '../types'
+import {
+  IDLE_SESSION,
+  reducePracticeSession,
+  type PracticeSessionState,
+} from './practiceSessionMachine'
 import { DEFAULT_SUBJECT, defaultSubjectRepos, SUBJECTS, type SubjectId } from './subjects'
 
 const SETTINGS_KEY = 'quiz-practice-settings'
@@ -21,6 +26,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   source: 'demo',
   theme: 'system',
   feedbackMode: 'instant',
+  shuffleOptions: false,
   token: '',
   subjects: defaultSubjectRepos(),
 }
@@ -119,6 +125,39 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+function sessionKey(subject: SubjectId): string {
+  return `quiz-practice-session:${subject}`
+}
+
+export function loadPracticeSession(subject: SubjectId): PracticeSessionState {
+  try {
+    const raw = localStorage.getItem(sessionKey(subject))
+    if (!raw) return IDLE_SESSION
+    const stored = JSON.parse(raw) as PracticeSessionState
+    if (stored.status !== 'active' && stored.status !== 'paused' && stored.status !== 'idle') return IDLE_SESSION
+    return stored.snapshot ? stored : IDLE_SESSION
+  } catch {
+    return IDLE_SESSION
+  }
+}
+
+export function hydratePracticeSession(subject: SubjectId): PracticeSessionState {
+  const hydrated = reducePracticeSession(IDLE_SESSION, {
+    type: 'HYDRATE_ON_LAUNCH',
+    stored: loadPracticeSession(subject),
+  })
+  savePracticeSession(subject, hydrated)
+  return hydrated
+}
+
+export function savePracticeSession(subject: SubjectId, state: PracticeSessionState): void {
+  if (state.status === 'idle' || !state.snapshot) {
+    localStorage.removeItem(sessionKey(subject))
+    return
+  }
+  localStorage.setItem(sessionKey(subject), JSON.stringify(state))
 }
 
 export function repoForSubject(settings: AppSettings, subject: SubjectId) {

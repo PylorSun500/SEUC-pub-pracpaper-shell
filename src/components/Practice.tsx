@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { PracticeSnapshot, SessionAnswer } from '../lib/practiceSessionMachine'
 import { gradeQuestion } from '../lib/grade'
 import { splitBlanks } from '../lib/normalize'
 import type { FeedbackMode, PracticeMode, ProgressState, Question } from '../types'
@@ -13,24 +14,19 @@ function selectionInside(element: HTMLElement): boolean {
   return Boolean(node && element.contains(node))
 }
 
-type SessionAnswer = {
-  given: string
-  revealed: boolean
-  correct?: boolean
-  detail?: string
-}
-
 type Props = {
   questions: Question[]
   mode: PracticeMode
   feedbackMode: FeedbackMode
   progress: ProgressState
+  initial?: Pick<PracticeSnapshot, 'index' | 'answers' | 'draft' | 'multi' | 'blanks' | 'order' | 'done'>
   onExit: () => void
   onOpenSettings: () => void
   onRetryWrong: () => void
   onRecord: (question: Question, given: string, correct: boolean, selfGraded: boolean) => void
   onToggleBookmark: (id: string) => void
   onToggleMastered: (id: string) => void
+  onSessionChange?: (patch: Pick<PracticeSnapshot, 'index' | 'answers' | 'draft' | 'multi' | 'blanks' | 'order' | 'done'>) => void
 }
 
 export function Practice({
@@ -38,21 +34,24 @@ export function Practice({
   mode,
   feedbackMode,
   progress,
+  initial,
   onExit,
   onOpenSettings,
   onRetryWrong,
   onRecord,
   onToggleBookmark,
   onToggleMastered,
+  onSessionChange,
 }: Props) {
-  const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, SessionAnswer>>({})
-  const [draft, setDraft] = useState('')
-  const [multi, setMulti] = useState<string[]>([])
-  const [blanks, setBlanks] = useState<string[]>([])
-  const [order, setOrder] = useState<string[]>([])
+  const [index, setIndex] = useState(initial?.index ?? 0)
+  const [answers, setAnswers] = useState<Record<string, SessionAnswer>>(initial?.answers ?? {})
+  const [draft, setDraft] = useState(initial?.draft ?? '')
+  const [multi, setMulti] = useState<string[]>(initial?.multi ?? [])
+  const [blanks, setBlanks] = useState<string[]>(initial?.blanks ?? [])
+  const [order, setOrder] = useState<string[]>(initial?.order ?? [])
   const [navOpen, setNavOpen] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState(initial?.done ?? false)
+  const skipRestore = useRef(Boolean(initial))
 
   const question = questions[index]
   const study = mode === 'study'
@@ -60,7 +59,16 @@ export function Practice({
   const revealed = study || Boolean(current?.revealed)
 
   useEffect(() => {
+    onSessionChange?.({ index, answers, draft, multi, blanks, order, done })
+  }, [index, answers, draft, multi, blanks, order, done, onSessionChange])
+
+  useEffect(() => {
     if (!question) return
+    if (skipRestore.current) {
+      skipRestore.current = false
+      window.scrollTo(0, 0)
+      return
+    }
     const previous = answers[question.id]
     setDraft(previous?.given ?? '')
     setMulti(previous?.given ? previous.given.split('') : [])
