@@ -319,10 +319,10 @@ h3 { font-size: 0.95rem; }
   width: min(360px, 100%);
   height: auto;
   max-height: none;
-  padding: 0 0 16px;
+  padding: 0;
 }
 .confirm-copy { padding: 0 18px 8px; color: var(--ink-soft); }
-.confirm-modal .modal-foot { padding: 0 18px; }
+.confirm-modal .modal-foot { padding: 8px 18px 18px; }
 
 .rail { display: grid; gap: 8px; }
 .rail-group { display: grid; gap: 6px; }
