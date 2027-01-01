@@ -18,6 +18,7 @@ type Props = {
   questions: Question[]
   settings: AppSettings
   progress: ProgressState
+  wrongCount: number
   sync: SyncMeta
   warningsCount: number
   subject: SubjectId
@@ -70,6 +71,7 @@ export function Dashboard({
   questions,
   settings,
   progress,
+  wrongCount,
   sync,
   warningsCount,
   subject,
@@ -191,7 +193,7 @@ export function Dashboard({
             正确率 <strong>{overall.accuracy}%</strong>
           </span>
           <button type="button" className="stat-btn" onClick={() => requestStart('wrong')}>
-            错题 <strong>{progress.wrongIds.length}</strong>
+            错题 <strong>{wrongCount}</strong>
           </button>
         </div>
       </section>
