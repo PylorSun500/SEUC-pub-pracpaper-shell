@@ -17,6 +17,7 @@ import {
   type PracticeSnapshot,
 } from './lib/practiceSessionMachine'
 import { shuffleSessionOptions } from './lib/shuffleOptions'
+import { buildHomePracticePool, sessionWrongQuestions } from './lib/practicePool'
 import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
@@ -150,6 +151,19 @@ export default function App() {
     })
   }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress, subject])
 
+  const scopedWrong = useMemo(
+    () =>
+      buildHomePracticePool(questions, {
+        mode: 'wrong',
+        subject,
+        selectedPaths: prunedTree.selected,
+        selectedTypes,
+        statusFilter,
+        progress,
+      }),
+    [questions, subject, prunedTree.selected, selectedTypes, statusFilter, progress],
+  )
+
   function showToast(message: string) {
     setToast(message)
     window.setTimeout(() => setToast(''), 2400)
@@ -268,11 +282,7 @@ export default function App() {
     }
   }
 
-  function startPractice(mode: PracticeMode) {
-    let pool = filtered
-    if (mode === 'wrong') {
-      pool = questions.filter((question) => progress.wrongIds.includes(question.id))
-    }
+  function beginSession(pool: Question[], mode: PracticeMode) {
     if (pool.length === 0) {
       showToast(mode === 'wrong' ? '没有错题' : '没有题目')
       return
@@ -299,6 +309,18 @@ export default function App() {
     setPracticeEpoch((value) => value + 1)
     setView('practice')
     window.scrollTo(0, 0)
+  }
+
+  function startPractice(mode: PracticeMode) {
+    beginSession(mode === 'wrong' ? scopedWrong : filtered, mode)
+  }
+
+  function retrySessionWrong() {
+    const snapshot = sessionRef.current.snapshot
+    if (!snapshot) return
+    const pool = sessionWrongQuestions(snapshot.questions, snapshot.answers, questions)
+    commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
+    beginSession(pool, 'wrong')
   }
 
   function resumePractice() {
@@ -402,6 +424,7 @@ export default function App() {
           questions={questions}
           settings={settings}
           progress={progress}
+          wrongCount={scopedWrong.length}
           sync={settings.source === 'demo' ? { ...EMPTY_SYNC, fileCount: files.length, questionCount: questions.length } : sync}
           warningsCount={warnings.length}
           subject={subject}
@@ -468,11 +491,7 @@ export default function App() {
               flushSession()
             }}
             onOpenSettings={() => setSettingsOpen(true)}
-            onRetryWrong={() => {
-              commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
-              setView('home')
-              window.setTimeout(() => startPractice('wrong'), 0)
-            }}
+            onRetryWrong={retrySessionWrong}
             onRecord={recordAnswer}
             onToggleBookmark={(id) =>
               setProgress((prev) => ({
