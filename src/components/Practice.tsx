@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PracticeSnapshot, SessionAnswer } from '../lib/practiceSessionMachine'
 import { gradeQuestion } from '../lib/grade'
-import { splitBlanks } from '../lib/normalize'
+import { blanksForQuestion } from '../lib/fillBlanks'
 import type { FeedbackMode, PracticeMode, ProgressState, Question } from '../types'
 import { TYPE_LABEL } from '../types'
 import { Icon } from './Icon'
@@ -47,7 +47,11 @@ export function Practice({
   const [answers, setAnswers] = useState<Record<string, SessionAnswer>>(initial?.answers ?? {})
   const [draft, setDraft] = useState(initial?.draft ?? '')
   const [multi, setMulti] = useState<string[]>(initial?.multi ?? [])
-  const [blanks, setBlanks] = useState<string[]>(initial?.blanks ?? [])
+  const [blanks, setBlanks] = useState<string[]>(() => {
+    const first = questions[initial?.index ?? 0]
+    if (!first) return initial?.blanks ?? []
+    return blanksForQuestion(first, initial?.blanks ?? [], initial?.answers[first.id]?.given ?? '')
+  })
   const [order, setOrder] = useState<string[]>(initial?.order ?? [])
   const [navOpen, setNavOpen] = useState(false)
   const [done, setDone] = useState(initial?.done ?? false)
@@ -66,14 +70,14 @@ export function Practice({
     if (!question) return
     if (skipRestore.current) {
       skipRestore.current = false
+      setBlanks((current) => blanksForQuestion(question, current, answers[question.id]?.given ?? ''))
       window.scrollTo(0, 0)
       return
     }
     const previous = answers[question.id]
     setDraft(previous?.given ?? '')
     setMulti(previous?.given ? previous.given.split('') : [])
-    const count = Math.max(question.blanks, 1)
-    setBlanks(previous?.given ? splitBlanks(previous.given).concat(Array(count).fill('')).slice(0, count) : Array(count).fill(''))
+    setBlanks(blanksForQuestion(question, [], previous?.given ?? ''))
     setOrder([])
     window.scrollTo(0, 0)
     // Restore the in-session draft only when the visible question changes.
