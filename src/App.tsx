@@ -569,6 +569,7 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={settings}
+        subject={subject}
         onClose={() => setSettingsOpen(false)}
         onSave={(next) => {
           setSettings(next)
