@@ -308,7 +308,7 @@ export function Practice({
       <div className="practice-top">
         <button type="button" className="ghost" onClick={onExit}>
           <Icon name="exit" size={18} />
-          退出
+          <span className="btn-label">退出</span>
         </button>
         <div className="practice-center">
           <div className="progress-meta">
@@ -320,7 +320,7 @@ export function Practice({
         </div>
         <button type="button" className="ghost" onClick={() => setNavOpen(true)}>
           <Icon name="grid" size={18} />
-          题号
+          <span className="btn-label">题号</span>
         </button>
         <button type="button" className="ghost practice-settings" onClick={onOpenSettings} aria-label="设置">
           <Icon name="settings" size={18} />
@@ -345,7 +345,7 @@ export function Practice({
               aria-pressed={bookmarked}
             >
               <Icon name="bookmark" solid={bookmarked} size={18} />
-              {bookmarked ? '已收藏' : '收藏'}
+              <span className="btn-label">{bookmarked ? '已收藏' : '收藏'}</span>
             </button>
             <button
               type="button"
@@ -354,7 +354,7 @@ export function Practice({
               aria-pressed={mastered}
             >
               <Icon name="mastered" solid={mastered} size={18} />
-              {mastered ? '已掌握' : '标记已掌握'}
+              <span className="btn-label">{mastered ? '已掌握' : '标记已掌握'}</span>
             </button>
           </div>
         </div>
@@ -425,7 +425,7 @@ export function Practice({
                 >
                   {isAnswer ? <Icon name="check" size={18} /> : null}
                   {isWrongPick ? <Icon name="cross" size={18} /> : null}
-                  {value === 'T' ? '正确 T' : '错误 F'}
+                  <span className="btn-label">{value === 'T' ? '正确 T' : '错误 F'}</span>
                 </button>
               )
             })}
@@ -527,10 +527,10 @@ export function Practice({
         <div className="desktop-actions">
           <button type="button" className="ghost" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>
             <Icon name="prev" size={18} />
-            上一题
+            <span className="btn-label">上一题</span>
           </button>
           <button type="button" className="primary" disabled={primaryDisabled} onClick={runPrimary}>
-            {primaryLabel}
+            <span className="btn-label">{primaryLabel}</span>
             {revealed && !last ? <Icon name="next" size={18} /> : null}
           </button>
         </div>
@@ -540,10 +540,10 @@ export function Practice({
       <ActionBar variant="fixed">
         <button type="button" className="ghost" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>
           <Icon name="prev" size={18} />
-          上一题
+          <span className="btn-label">上一题</span>
         </button>
         <button type="button" className="primary" disabled={primaryDisabled} onClick={runPrimary}>
-          {primaryLabel}
+          <span className="btn-label">{primaryLabel}</span>
         </button>
       </ActionBar>
       )}

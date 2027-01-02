@@ -206,7 +206,7 @@ export function Dashboard({
             onClick={() => onSync(false)}
           >
             <Icon name="sync" size={16} />
-            {syncing ? '读取中' : '同步'}
+            <span className="btn-label">{syncing ? '读取中' : '同步'}</span>
           </button>
           {github ? (
             <button type="button" className="ghost compact" disabled={syncing} onClick={() => onSync(true)}>

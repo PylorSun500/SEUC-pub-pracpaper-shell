@@ -453,7 +453,7 @@ export default function App() {
             aria-label={warnings.length ? `格式，${warnings.length} 个问题` : '格式'}
           >
             <Icon name="check-list" size={18} />
-            <span className="topbar-action-label">格式</span>
+            <span className="topbar-action-label btn-label">格式</span>
             {warnings.length ? <span className="warn-badge">{warnings.length}</span> : null}
           </button>
           <button type="button" className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
@@ -461,7 +461,7 @@ export default function App() {
           </button>
           <button type="button" className="ghost topbar-action" onClick={() => setSettingsOpen(true)} aria-label="设置">
             <Icon name="settings" size={18} />
-            <span className="topbar-action-label">设置</span>
+            <span className="topbar-action-label btn-label">设置</span>
           </button>
         </div>
       </header>
