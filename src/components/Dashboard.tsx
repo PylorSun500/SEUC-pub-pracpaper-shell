@@ -13,6 +13,8 @@ import type {
 import { TYPE_LABEL } from '../types'
 import { ChapterTree } from './ChapterTree'
 import { Icon } from './Icon'
+import { ActionBar } from './ui/ActionBar'
+import { ModalSheet } from './ui/ModalSheet'
 
 type Props = {
   questions: Question[]
@@ -122,15 +124,6 @@ export function Dashboard({
   useEffect(() => {
     setQuery('')
   }, [chapterTree])
-
-  useEffect(() => {
-    if (!confirmNew) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setConfirmNew(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [confirmNew])
 
   function clearHold() {
     if (holdTimer.current) window.clearTimeout(holdTimer.current)
@@ -266,13 +259,14 @@ export function Dashboard({
       </section>
 
       {confirmNew ? (
-        <div className="overlay" onClick={() => setConfirmNew(false)} role="presentation">
-          <div className="modal confirm-modal" role="dialog" aria-labelledby="new-practice-title" onClick={(event) => event.stopPropagation()}>
-            <header className="modal-head">
-              <h2 id="new-practice-title">新开练习</h2>
-            </header>
-            <p className="confirm-copy">当前练习将作废</p>
-            <footer className="modal-foot">
+        <ModalSheet
+          position="center"
+          compact
+          title="新开练习"
+          titleId="new-practice-title"
+          onClose={() => setConfirmNew(false)}
+          footer={
+            <ActionBar variant="sheet">
               <button type="button" className="ghost" onClick={() => setConfirmNew(false)}>
                 取消
               </button>
@@ -286,9 +280,11 @@ export function Dashboard({
               >
                 新开练习
               </button>
-            </footer>
-          </div>
-        </div>
+            </ActionBar>
+          }
+        >
+          <p className="confirm-copy">当前练习将作废</p>
+        </ModalSheet>
       ) : null}
 
       <section className="card filter-card">

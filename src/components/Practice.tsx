@@ -7,6 +7,8 @@ import type { FeedbackMode, PracticeMode, ProgressState, Question } from '../typ
 import { TYPE_LABEL } from '../types'
 import { Icon } from './Icon'
 import { MarkdownText } from './MarkdownText'
+import { ActionBar } from './ui/ActionBar'
+import { ModalSheet } from './ui/ModalSheet'
 
 function selectionInside(element: HTMLElement): boolean {
   const selection = window.getSelection()
@@ -487,7 +489,7 @@ export function Practice({
         </div>
       </article>
 
-      <div className="thumb-bar">
+      <ActionBar variant="fixed">
         <button type="button" className="ghost" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>
           <Icon name="prev" size={18} />
           上一题
@@ -495,38 +497,41 @@ export function Practice({
         <button type="button" className="primary" disabled={primaryDisabled} onClick={runPrimary}>
           {primaryLabel}
         </button>
-      </div>
+      </ActionBar>
 
       {navOpen ? (
-        <div className="overlay" onClick={() => setNavOpen(false)} role="presentation">
-          <div className="sheet" onClick={(event) => event.stopPropagation()}>
-            <header className="modal-head">
-              <h2>题号</h2>
-              <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭题号">
-                <Icon name="close" size={18} />
-              </button>
-            </header>
-            <div className="nav-grid">
-              {questions.map((item, itemIndex) => {
-                const state = answers[item.id]
-                const cls = !state?.revealed ? '' : state.correct ? 'ok' : 'bad'
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`nav-cell ${cls} ${itemIndex === index ? 'current' : ''}`}
-                    onClick={() => {
-                      setIndex(itemIndex)
-                      setNavOpen(false)
-                    }}
-                  >
-                    {itemIndex + 1}
-                  </button>
-                )
-              })}
-            </div>
+        <ModalSheet
+          position="center"
+          compact
+          title="题号"
+          titleId="question-nav-title"
+          onClose={() => setNavOpen(false)}
+          headerEnd={
+            <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭题号">
+              <Icon name="close" size={18} />
+            </button>
+          }
+        >
+          <div className="nav-grid">
+            {questions.map((item, itemIndex) => {
+              const state = answers[item.id]
+              const cls = !state?.revealed ? '' : state.correct ? 'ok' : 'bad'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-cell ${cls} ${itemIndex === index ? 'current' : ''}`}
+                  onClick={() => {
+                    setIndex(itemIndex)
+                    setNavOpen(false)
+                  }}
+                >
+                  {itemIndex + 1}
+                </button>
+              )
+            })}
           </div>
-        </div>
+        </ModalSheet>
       ) : null}
     </div>
   )
