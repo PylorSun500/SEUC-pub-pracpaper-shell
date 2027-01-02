@@ -244,15 +244,11 @@ export function Practice({
     const misses = chapterMissBreakdown(questions, answers)
     const perfect = missed === 0 && summary.answered === questions.length
     return (
-      <div className="page summary-page">
+      <div className="page practice-page summary-page">
         <div className="practice-top summary-top">
-          <button type="button" className="ghost" onClick={onExit}>
-            返回首页
-          </button>
           <div className="practice-center">
             <div className="progress-meta">本轮结束</div>
           </div>
-          <span className="summary-top-spacer" aria-hidden="true" />
         </div>
         <section className="card summary">
           {perfect ? <p className="summary-perfect">全对</p> : null}
@@ -273,23 +269,23 @@ export function Practice({
               ))}
             </ul>
           ) : null}
-          <div className="row wrap">
-            {missed > 0 ? (
-              <button type="button" className="primary" onClick={onRetryWrong}>
-                再练错题 · {missed} 题
-              </button>
-            ) : (
-              <button type="button" className="primary" onClick={onExit}>
-                返回首页
-              </button>
-            )}
-            {missed > 0 ? (
+        </section>
+        <ActionBar variant="fixed">
+          {missed > 0 ? (
+            <>
               <button type="button" className="ghost" onClick={onExit}>
                 返回首页
               </button>
-            ) : null}
-          </div>
-        </section>
+              <button type="button" className="primary" onClick={onRetryWrong}>
+                再练错题 · {missed} 题
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary" onClick={onExit}>
+              返回首页
+            </button>
+          )}
+        </ActionBar>
       </div>
     )
   }
