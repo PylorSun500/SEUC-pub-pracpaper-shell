@@ -333,14 +333,21 @@ input, select, textarea {
 }
 .continue-label { position: relative; z-index: 1; }
 .confirm-copy { color: var(--ink-soft); }
-.guide {
+.settings-group {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
   background: var(--fill);
   border-radius: var(--radius-md);
-  padding: var(--space-3);
-  display: grid;
+}
+.settings-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
-.guide a {
+.settings-immediate, .settings-version { color: var(--muted); font-size: 0.82rem; }
+.settings-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -348,7 +355,28 @@ input, select, textarea {
   text-decoration: none;
   font-weight: 650;
 }
-.subject-repo { padding: 10px 0; border-top: 1px solid var(--line); }
+.settings-subjects button { position: relative; }
+.settings-subjects button.dirty::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.settings-subjects button.active.dirty::after { background: var(--accent-ink); }
+.settings-shuffle { margin-left: 0; width: 100%; justify-content: space-between; }
+.ghost.danger, .primary.danger {
+  color: var(--bad);
+}
+.ghost.danger { border-color: var(--bad-line); }
+.primary.danger {
+  background: var(--bad);
+  color: var(--bg);
+  border-color: transparent;
+}
 .warn-badge {
   display: inline-flex;
   align-items: center;
