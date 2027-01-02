@@ -253,7 +253,7 @@ export function SettingsModal({
               导出进度
             </button>
             <label className="ghost file-btn">
-              导入进度
+              <span className="btn-label">导入进度</span>
               <input
                 type="file"
                 accept="application/json"
