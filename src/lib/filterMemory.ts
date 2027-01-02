@@ -6,7 +6,6 @@ export type SubjectFilters = {
   statusFilter: StatusFilter
 }
 
-const EMPTY_FILTERS: SubjectFilters = { selectedTypes: [], statusFilter: 'all' }
 const memory = new Map<SubjectId, SubjectFilters>()
 
 export function rememberSubjectFilters(subject: SubjectId, filters: SubjectFilters): void {
@@ -28,5 +27,3 @@ export function recallSubjectFilters(subject: SubjectId): SubjectFilters {
 export function resetFilterMemory(): void {
   memory.clear()
 }
-
-export { EMPTY_FILTERS }

@@ -60,10 +60,6 @@ export const SUBJECTS: SubjectDefinition[] = [
 
 export const DEFAULT_SUBJECT: SubjectId = 'it'
 
-export function subjectById(id: string): SubjectDefinition {
-  return SUBJECTS.find((item) => item.id === id) ?? SUBJECTS[0]!
-}
-
 export function typeFiltersFor(subject: SubjectId): QuestionType[] {
   if (subject === 'english') return []
   if (subject === 'politics') return ['single', 'multiple']

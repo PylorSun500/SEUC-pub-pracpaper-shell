@@ -124,7 +124,6 @@ input, textarea, select, .stem, .case-box, .step-list, .option-text, .feedback-b
   box-shadow: var(--shadow);
   padding: 18px;
 }
-.eyebrow { font-size: 0.78rem; letter-spacing: 0.06em; color: var(--muted); }
 .meta, .icon-line { color: var(--muted); font-size: 0.82rem; }
 .icon-line { display: inline-flex; align-items: center; gap: 6px; }
 .icon-line a { color: var(--accent); }

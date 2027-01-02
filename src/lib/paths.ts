@@ -59,8 +59,3 @@ export function chapterAndSection(relativePath: string): { chapter: string; sect
   const chapter = parts.length > 1 ? (parts[parts.length - 2] ?? '未分类') : '未分类'
   return { chapter, section }
 }
-
-export function toRepoPath(basePath: string, relativePath: string): string {
-  const prefix = normalizeBasePath(basePath)
-  return prefix ? `${prefix}/${relativePath}` : relativePath
-}
