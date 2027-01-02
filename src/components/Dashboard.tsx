@@ -57,7 +57,7 @@ const MODES: { id: PracticeMode; label: string }[] = [
 ]
 
 function syncStatusLabel(settings: AppSettings, sync: SyncMeta): string {
-  if (settings.source === 'demo') return ''
+  if (settings.source === 'demo') return '示例题库'
   if (sync.status === 'syncing') return '读取中'
   if (sync.status === 'error') return sync.message || '读取失败'
   if (sync.lastSyncedAt) return '已同步'
@@ -183,30 +183,37 @@ export function Dashboard({
   return (
     <div className={`page home-page${resumeProgress ? ' has-paused-session' : ''}`}>
       <section className="card bank-row">
-        <div className="bank-row-main">
-          <p className="bank-source">{settings.source === 'demo' ? '示例' : 'GitHub'}</p>
-          {statusLabel ? (
+        <div className="bank-row-info">
+          <div className="bank-row-main">
+            <p className="bank-source">{settings.source === 'demo' ? '示例' : 'GitHub'}</p>
             <p className={`bank-status${sync.status === 'error' ? ' is-error' : ''}`}>{statusLabel}</p>
-          ) : null}
-        </div>
-        <div className="bank-stats">
-          <span>{overall.total} 题</span>
-          <span>正确率 {overall.accuracy}%</span>
-          <button type="button" className="text-btn" onClick={() => onStatusFilter('wrong')}>
-            错题 {wrongCount}
-          </button>
-        </div>
-        {github ? (
-          <div className="bank-actions">
-            <button type="button" className="ghost compact" disabled={syncing} onClick={() => onSync(false)}>
-              <Icon name="sync" size={16} />
-              {syncing ? '读取中' : '同步'}
+          </div>
+          <div className="bank-stats">
+            <span>{overall.total} 题</span>
+            <span aria-hidden="true">·</span>
+            <span>正确率 {overall.accuracy}%</span>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="text-btn" onClick={() => onStatusFilter('wrong')}>
+              错题 {wrongCount}
             </button>
+          </div>
+        </div>
+        <div className="bank-actions">
+          <button
+            type="button"
+            className="ghost compact"
+            disabled={!github || syncing}
+            onClick={() => onSync(false)}
+          >
+            <Icon name="sync" size={16} />
+            {syncing ? '读取中' : '同步'}
+          </button>
+          {github ? (
             <button type="button" className="ghost compact" disabled={syncing} onClick={() => onSync(true)}>
               重新读取
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
 
       <section className="card filter-card">
