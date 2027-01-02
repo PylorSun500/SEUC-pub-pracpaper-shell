@@ -23,8 +23,7 @@ export function settingsDraftDirty(initial: AppSettings, draft: AppSettings): bo
     initial.source !== draft.source ||
     initial.token !== draft.token ||
     initial.theme !== draft.theme ||
-    initial.feedbackMode !== draft.feedbackMode ||
-    initial.shuffleOptions !== draft.shuffleOptions
+    initial.feedbackMode !== draft.feedbackMode
   ) {
     return true
   }

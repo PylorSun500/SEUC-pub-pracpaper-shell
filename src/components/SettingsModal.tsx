@@ -105,7 +105,7 @@ export function SettingsModal({
               className="primary"
               disabled={!isDirty}
               onClick={() => {
-                onSave(draft)
+                onSave({ ...draft, shuffleOptions: settings.shuffleOptions })
                 onClose()
               }}
             >
@@ -131,87 +131,91 @@ export function SettingsModal({
               </button>
             ))}
           </div>
-          <div className="segmented settings-subjects" role="tablist" aria-label="科目仓库">
-            {SUBJECTS.map((item) => {
-              const dirty = subjectDraftDirty(baseline.current, draft, item.id)
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={item.id === activeSubject}
-                  className={`${item.id === activeSubject ? 'active' : ''}${dirty ? ' dirty' : ''}`}
-                  onClick={() => setActiveSubject(item.id)}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
-          </div>
-          <label>
-            仓库所有者
-            <input value={repo.owner} onChange={(e) => updateSubject(activeSubject, { owner: e.target.value })} />
-          </label>
-          <label>
-            仓库名
-            <input value={repo.repo} onChange={(e) => updateSubject(activeSubject, { repo: e.target.value })} />
-          </label>
-          <label>
-            分支
-            <input value={repo.branch} onChange={(e) => updateSubject(activeSubject, { branch: e.target.value })} />
-          </label>
-          <label>
-            收入路径
-            <textarea
-              rows={2}
-              value={repo.includes.join('\n')}
-              onChange={(e) =>
-                updateSubject(activeSubject, {
-                  includes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
-                })
-              }
-            />
-          </label>
-          <label>
-            排除路径
-            <textarea
-              rows={2}
-              value={repo.excludes.join('\n')}
-              onChange={(e) =>
-                updateSubject(activeSubject, {
-                  excludes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
-                })
-              }
-            />
-          </label>
-          <label>
-            访问令牌
-            <div className="token-field">
-              <input
-                type={showToken ? 'text' : 'password'}
-                autoComplete="off"
-                placeholder="粘贴令牌"
-                value={draft.token}
-                onChange={(e) => setDraft((prev) => ({ ...prev, token: e.target.value }))}
-              />
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setShowToken((value) => !value)}
-                aria-label={showToken ? '隐藏令牌' : '显示令牌'}
-              >
-                <Icon name={showToken ? 'eye-off' : 'eye'} size={18} />
-              </button>
-            </div>
-          </label>
-          <p className="icon-line">
-            <Icon name="lock" size={16} />
-            仅存于本设备
-          </p>
-          <a className="settings-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} />
-            创建只读令牌
-          </a>
+          {draft.source === 'github' ? (
+            <>
+              <div className="segmented settings-subjects" role="tablist" aria-label="科目仓库">
+                {SUBJECTS.map((item) => {
+                  const dirty = subjectDraftDirty(baseline.current, draft, item.id)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={item.id === activeSubject}
+                      className={`${item.id === activeSubject ? 'active' : ''}${dirty ? ' dirty' : ''}`}
+                      onClick={() => setActiveSubject(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <label>
+                仓库所有者
+                <input value={repo.owner} onChange={(e) => updateSubject(activeSubject, { owner: e.target.value })} />
+              </label>
+              <label>
+                仓库名
+                <input value={repo.repo} onChange={(e) => updateSubject(activeSubject, { repo: e.target.value })} />
+              </label>
+              <label>
+                分支
+                <input value={repo.branch} onChange={(e) => updateSubject(activeSubject, { branch: e.target.value })} />
+              </label>
+              <label>
+                收入路径
+                <textarea
+                  rows={2}
+                  value={repo.includes.join('\n')}
+                  onChange={(e) =>
+                    updateSubject(activeSubject, {
+                      includes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
+                    })
+                  }
+                />
+              </label>
+              <label>
+                排除路径
+                <textarea
+                  rows={2}
+                  value={repo.excludes.join('\n')}
+                  onChange={(e) =>
+                    updateSubject(activeSubject, {
+                      excludes: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
+                    })
+                  }
+                />
+              </label>
+              <label>
+                访问令牌
+                <div className="token-field">
+                  <input
+                    type={showToken ? 'text' : 'password'}
+                    autoComplete="off"
+                    placeholder="粘贴令牌"
+                    value={draft.token}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, token: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setShowToken((value) => !value)}
+                    aria-label={showToken ? '隐藏令牌' : '显示令牌'}
+                  >
+                    <Icon name={showToken ? 'eye-off' : 'eye'} size={18} />
+                  </button>
+                </div>
+              </label>
+              <p className="icon-line">
+                <Icon name="lock" size={16} />
+                仅存于本设备
+              </p>
+              <a className="settings-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
+                <Icon name="external" size={16} />
+                创建只读令牌
+              </a>
+            </>
+          ) : null}
         </section>
 
         <section className="settings-group">
@@ -237,16 +241,6 @@ export function SettingsModal({
               <option value="submit">交卷后显示</option>
             </select>
           </label>
-          <button
-            type="button"
-            className="shuffle-toggle settings-shuffle"
-            role="switch"
-            aria-checked={draft.shuffleOptions}
-            onClick={() => setDraft((prev) => ({ ...prev, shuffleOptions: !prev.shuffleOptions }))}
-          >
-            选项打乱
-            <span className={draft.shuffleOptions ? 'switch on' : 'switch'} aria-hidden="true" />
-          </button>
         </section>
 
         <section className="settings-group">
@@ -279,7 +273,12 @@ export function SettingsModal({
             <button type="button" className="ghost danger" onClick={() => setConfirm('cache')}>
               清除已读题目
             </button>
-            <button type="button" className="ghost danger" onClick={() => setConfirm('token')}>
+            <button
+              type="button"
+              className="ghost danger"
+              disabled={!settings.token}
+              onClick={() => setConfirm('token')}
+            >
               清除令牌
             </button>
           </div>

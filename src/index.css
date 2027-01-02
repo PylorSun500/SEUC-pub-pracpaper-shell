@@ -367,7 +367,6 @@ input, select, textarea {
   background: var(--accent);
 }
 .settings-subjects button.active.dirty::after { background: var(--accent-ink); }
-.settings-shuffle { margin-left: 0; width: 100%; justify-content: space-between; }
 .ghost.danger, .primary.danger {
   color: var(--bad);
 }

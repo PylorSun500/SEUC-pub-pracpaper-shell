@@ -10,7 +10,8 @@ describe('settings dirty state', () => {
   it('detects source, token, preference, and subject edits', () => {
     expect(settingsDraftDirty(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, source: 'github' })).toBe(true)
     expect(settingsDraftDirty(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, token: 'abc' })).toBe(true)
-    expect(settingsDraftDirty(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, shuffleOptions: true })).toBe(true)
+    expect(settingsDraftDirty(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, theme: 'dark' })).toBe(true)
+    expect(settingsDraftDirty(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, shuffleOptions: true })).toBe(false)
     const edited = {
       ...DEFAULT_SETTINGS,
       subjects: {
