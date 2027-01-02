@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { registerOverlay } from '../lib/backStack'
 import { SUBJECTS, type SubjectId } from '../lib/subjects'
 import { Icon } from './Icon'
 
@@ -18,14 +19,11 @@ export function SubjectMenu({ subject, onSwitch }: Props) {
     const onPointer = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
+    const unregister = registerOverlay(() => setOpen(false))
     window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
     return () => {
+      unregister()
       window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
     }
   }, [open])
 

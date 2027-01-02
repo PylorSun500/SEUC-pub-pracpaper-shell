@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { closeTopOverlay, resetOverlayStack } from '../../lib/backStack'
 import { ModalSheet } from './ModalSheet'
 
 let root: Root | null = null
@@ -14,6 +15,7 @@ afterEach(() => {
   host?.remove()
   root = null
   host = null
+  resetOverlayStack()
 })
 
 function renderSheet(onClose: () => void) {
@@ -30,11 +32,11 @@ function renderSheet(onClose: () => void) {
 }
 
 describe('ModalSheet', () => {
-  it('closes on Escape', () => {
+  it('registers with the back stack so the topmost sheet can close', () => {
     const onClose = vi.fn()
     renderSheet(onClose)
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      closeTopOverlay()
     })
     expect(onClose).toHaveBeenCalledTimes(1)
   })

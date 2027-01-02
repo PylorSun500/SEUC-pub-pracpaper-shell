@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { registerOverlay } from '../../lib/backStack'
 
 type Props = {
   position: 'center' | 'top'
@@ -21,13 +22,7 @@ export function ModalSheet({
   headerEnd,
   compact = false,
 }: Props) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEffect(() => registerOverlay(onClose), [onClose])
 
   const overlayClass = ['overlay', position === 'top' ? 'overlay-top' : '', compact ? 'overlay-compact' : '']
     .filter(Boolean)
