@@ -3,10 +3,13 @@ import type { PracticeSnapshot, SessionAnswer } from '../lib/practiceSessionMach
 import { gradeQuestion } from '../lib/grade'
 import { blanksForQuestion } from '../lib/fillBlanks'
 import { practiceClickAllowed } from '../lib/practiceInputGate'
+import { chapterMissBreakdown } from '../lib/summaryReview'
 import type { FeedbackMode, PracticeMode, ProgressState, Question } from '../types'
 import { TYPE_LABEL } from '../types'
 import { Icon } from './Icon'
 import { MarkdownText } from './MarkdownText'
+import { ActionBar } from './ui/ActionBar'
+import { ModalSheet } from './ui/ModalSheet'
 
 function selectionInside(element: HTMLElement): boolean {
   const selection = window.getSelection()
@@ -56,6 +59,8 @@ export function Practice({
   const [order, setOrder] = useState<string[]>(initial?.order ?? [])
   const [navOpen, setNavOpen] = useState(false)
   const [done, setDone] = useState(initial?.done ?? false)
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const [inputFocused, setInputFocused] = useState(false)
   const skipRestore = useRef(Boolean(initial))
   const mountedAt = useRef(Date.now())
   const freshPointerDown = useRef(false)
@@ -93,10 +98,7 @@ export function Practice({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setNavOpen(false)
-        return
-      }
+      if (event.key === 'Escape') return
       if (!question || done) return
       const target = event.target as HTMLElement
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
@@ -120,6 +122,30 @@ export function Practice({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const update = () => {
+      setKeyboardOpen(viewport.height < window.innerHeight * 0.78)
+    }
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    update()
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+    }
+  }, [])
+
+  function onTextFocus(event: { currentTarget: HTMLElement }) {
+    setInputFocused(true)
+    event.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+
+  function onTextBlur() {
+    setInputFocused(false)
+  }
 
   const summary = useMemo(() => {
     const answered = questions.filter((item) => answers[item.id]?.revealed)
@@ -215,10 +241,17 @@ export function Practice({
 
   if (done) {
     const missed = summary.answered - summary.correct
+    const misses = chapterMissBreakdown(questions, answers)
+    const perfect = missed === 0 && summary.answered === questions.length
     return (
-      <div className="page">
+      <div className="page practice-page summary-page">
+        <div className="practice-top summary-top">
+          <div className="practice-center">
+            <div className="progress-meta">本轮结束</div>
+          </div>
+        </div>
         <section className="card summary">
-          <p className="eyebrow">本轮结束</p>
+          {perfect ? <p className="summary-perfect">全对</p> : null}
           <h1>
             {summary.correct} / {questions.length}
           </h1>
@@ -226,23 +259,33 @@ export function Practice({
             <span>正确率 {questions.length ? Math.round((summary.correct / questions.length) * 100) : 0}%</span>
             <span>已作答 {summary.answered} 题</span>
           </p>
-          <div className="row wrap">
-            {missed > 0 ? (
-              <button type="button" className="primary" onClick={onRetryWrong}>
-                再练错题
-              </button>
-            ) : (
-              <button type="button" className="primary" onClick={onExit}>
-                返回首页
-              </button>
-            )}
-            {missed > 0 ? (
+          {misses.length > 0 ? (
+            <ul className="miss-list">
+              {misses.map((item) => (
+                <li key={item.chapter}>
+                  <span>{item.chapter}</span>
+                  <strong>{item.wrong}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+        <ActionBar variant="fixed">
+          {missed > 0 ? (
+            <>
               <button type="button" className="ghost" onClick={onExit}>
                 返回首页
               </button>
-            ) : null}
-          </div>
-        </section>
+              <button type="button" className="primary" onClick={onRetryWrong}>
+                再练错题 · {missed} 题
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary" onClick={onExit}>
+              返回首页
+            </button>
+          )}
+        </ActionBar>
       </div>
     )
   }
@@ -257,7 +300,7 @@ export function Practice({
 
   return (
     <div
-      className="page practice-page"
+      className={`page practice-page${keyboardOpen || inputFocused ? ' keyboard-open' : ''}`}
       onPointerDown={() => {
         freshPointerDown.current = true
       }}
@@ -279,7 +322,7 @@ export function Practice({
           <Icon name="grid" size={18} />
           题号
         </button>
-        <button type="button" className="ghost mobile-settings" onClick={onOpenSettings} aria-label="设置">
+        <button type="button" className="ghost practice-settings" onClick={onOpenSettings} aria-label="设置">
           <Icon name="settings" size={18} />
         </button>
       </div>
@@ -397,6 +440,8 @@ export function Practice({
                 <input
                   value={value}
                   disabled={revealed}
+                  onFocus={onTextFocus}
+                  onBlur={onTextBlur}
                   onChange={(e) =>
                     setBlanks((prev) => prev.map((item, i) => (i === blankIndex ? e.target.value : item)))
                   }
@@ -430,6 +475,8 @@ export function Practice({
               value={draft}
               disabled={revealed}
               placeholder="①②③"
+              onFocus={onTextFocus}
+              onBlur={onTextBlur}
               onChange={(e) => setDraft(e.target.value)}
             />
           </div>
@@ -441,6 +488,8 @@ export function Practice({
             value={draft}
             disabled={revealed}
             placeholder="答案"
+            onFocus={onTextFocus}
+            onBlur={onTextBlur}
             onChange={(e) => setDraft(e.target.value)}
           />
         ) : null}
@@ -487,7 +536,8 @@ export function Practice({
         </div>
       </article>
 
-      <div className="thumb-bar">
+      {keyboardOpen || inputFocused ? null : (
+      <ActionBar variant="fixed">
         <button type="button" className="ghost" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>
           <Icon name="prev" size={18} />
           上一题
@@ -495,38 +545,62 @@ export function Practice({
         <button type="button" className="primary" disabled={primaryDisabled} onClick={runPrimary}>
           {primaryLabel}
         </button>
-      </div>
+      </ActionBar>
+      )}
 
       {navOpen ? (
-        <div className="overlay" onClick={() => setNavOpen(false)} role="presentation">
-          <div className="sheet" onClick={(event) => event.stopPropagation()}>
-            <header className="modal-head">
-              <h2>题号</h2>
-              <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭题号">
-                <Icon name="close" size={18} />
-              </button>
-            </header>
-            <div className="nav-grid">
-              {questions.map((item, itemIndex) => {
-                const state = answers[item.id]
-                const cls = !state?.revealed ? '' : state.correct ? 'ok' : 'bad'
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`nav-cell ${cls} ${itemIndex === index ? 'current' : ''}`}
-                    onClick={() => {
-                      setIndex(itemIndex)
-                      setNavOpen(false)
-                    }}
-                  >
-                    {itemIndex + 1}
-                  </button>
-                )
-              })}
-            </div>
+        <ModalSheet
+          position="center"
+          compact
+          title="题号"
+          titleId="question-nav-title"
+          onClose={() => setNavOpen(false)}
+          headerEnd={
+            <button type="button" className="icon-btn" onClick={() => setNavOpen(false)} aria-label="关闭题号">
+              <Icon name="close" size={18} />
+            </button>
+          }
+        >
+          <div className="nav-legend">
+            <span><i className="nav-swatch" />未做</span>
+            <span className="ok"><i className="nav-swatch ok" />对</span>
+            <span className="bad"><i className="nav-swatch bad" />错</span>
+            <span className="bookmarked"><i className="nav-swatch bookmarked" />收藏</span>
+            <span className="current"><i className="nav-swatch current" />当前</span>
           </div>
-        </div>
+          <div className="nav-grid">
+            {questions.map((item, itemIndex) => {
+              const state = answers[item.id]
+              const cls = !state?.revealed ? '' : state.correct ? 'ok' : 'bad'
+              const marked = progress.bookmarkIds.includes(item.id)
+              const label = [
+                `第 ${itemIndex + 1} 题`,
+                !state?.revealed ? '未做' : state.correct ? '对' : '错',
+                marked ? '收藏' : '',
+                itemIndex === index ? '当前' : '',
+              ]
+                .filter(Boolean)
+                .join('，')
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-cell ${cls} ${itemIndex === index ? 'current' : ''} ${marked ? 'bookmarked' : ''}`}
+                  aria-label={label}
+                  aria-current={itemIndex === index ? 'true' : undefined}
+                  onClick={() => {
+                    setIndex(itemIndex)
+                    setNavOpen(false)
+                  }}
+                >
+                  <span>{itemIndex + 1}</span>
+                  {state?.revealed && state.correct ? <Icon name="check" size={12} /> : null}
+                  {state?.revealed && state.correct === false ? <Icon name="cross" size={12} /> : null}
+                </button>
+              )
+            })}
+          </div>
+        </ModalSheet>
       ) : null}
     </div>
   )

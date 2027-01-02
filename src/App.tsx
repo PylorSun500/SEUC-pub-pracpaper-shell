@@ -18,6 +18,8 @@ import {
 } from './lib/practiceSessionMachine'
 import { shuffleSessionOptions } from './lib/shuffleOptions'
 import { buildHomePracticePool, sessionWrongQuestions } from './lib/practicePool'
+import { closeTopOverlay, hasOverlay, resolveBackAction } from './lib/backStack'
+import { recallSubjectFilters, rememberSubjectFilters } from './lib/filterMemory'
 import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
@@ -25,6 +27,7 @@ import {
   EMPTY_SYNC,
   exportBackup,
   importBackup,
+  MAX_BACKUP_BYTES,
   hydratePracticeSession,
   loadChapterTreePrefs,
   loadPracticeSession,
@@ -42,7 +45,7 @@ import {
   toggleId,
 } from './lib/storage'
 import { AppUpdate } from './native/appUpdate'
-import { SUBJECTS, typeFiltersFor, type SubjectId } from './lib/subjects'
+import { SUBJECTS, type SubjectId } from './lib/subjects'
 import type {
   AppSettings,
   ParsedFile,
@@ -57,11 +60,6 @@ import './index.css'
 
 type View = 'home' | 'practice'
 
-function questionSelected(question: Question, selected: string[]): boolean {
-  if (!selected.length) return true
-  return selected.includes(question.filePath)
-}
-
 export default function App() {
   const [subject, setSubject] = useState<SubjectId>(() => loadSubjectId())
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
@@ -75,8 +73,8 @@ export default function App() {
   const [updateBusy, setUpdateBusy] = useState(false)
   const nativeApp = Capacitor.isNativePlatform()
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
-  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(() => recallSubjectFilters(loadSubjectId()).selectedTypes)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => recallSubjectFilters(loadSubjectId()).statusFilter)
   const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
   const [sessionState, setSessionState] = useState<PracticeSessionState>(() => hydratePracticeSession(loadSubjectId()))
@@ -84,8 +82,12 @@ export default function App() {
   const subjectRef = useRef(subject)
   const [toast, setToast] = useState('')
   const [practiceEpoch, setPracticeEpoch] = useState(0)
+  const homeScrollY = useRef(0)
+  const viewRef = useRef<View>('home')
+  const backRef = useRef<() => void>(() => {})
   sessionRef.current = sessionState
   subjectRef.current = subject
+  viewRef.current = view
   const session = sessionState.status === 'active' ? sessionState.snapshot : null
 
   useTheme(settings.theme)
@@ -139,22 +141,9 @@ export default function App() {
     settings.theme === 'dark' ||
     (settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
-  const filtered = useMemo(() => {
-    return questions.filter((question) => {
-      if (!questionSelected(question, prunedTree.selected)) return false
-      const activeTypes = selectedTypes.filter((type) => typeFiltersFor(subject).includes(type))
-      if (activeTypes.length && !activeTypes.includes(question.type)) return false
-      if (statusFilter === 'unseen' && progress.records[question.id]) return false
-      if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
-      if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
-      return true
-    })
-  }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress, subject])
-
-  const scopedWrong = useMemo(
+  const filtered = useMemo(
     () =>
       buildHomePracticePool(questions, {
-        mode: 'wrong',
         subject,
         selectedPaths: prunedTree.selected,
         selectedTypes,
@@ -224,6 +213,30 @@ export default function App() {
     persistSession()
   }
 
+  function handleBack() {
+    const snapshot = sessionRef.current.snapshot
+    const action = resolveBackAction({
+      overlayOpen: hasOverlay(),
+      practiceActive: viewRef.current === 'practice' && sessionRef.current.status === 'active',
+      summaryOpen: viewRef.current === 'practice' && Boolean(snapshot?.done),
+    })
+    if (action === 'close-overlay') {
+      closeTopOverlay()
+      return
+    }
+    if (action === 'leave-summary') {
+      commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
+      setView('home')
+      return
+    }
+    if (action === 'pause-practice') {
+      flushSession()
+      return
+    }
+    if (nativeApp) void CapacitorApp.exitApp()
+  }
+  backRef.current = handleBack
+
   useEffect(() => {
     const onHidden = () => {
       if (document.visibilityState === 'hidden') persistSession()
@@ -231,34 +244,74 @@ export default function App() {
     const onPageHide = () => persistSession()
     document.addEventListener('visibilitychange', onHidden)
     window.addEventListener('pagehide', onPageHide)
+    let disposed = false
     let removeNative: (() => void) | undefined
     if (nativeApp) {
       void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) persistSession()
       }).then((handle) => {
+        if (disposed) {
+          void handle.remove()
+          return
+        }
         removeNative = () => {
           void handle.remove()
         }
       })
     }
     return () => {
+      disposed = true
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('pagehide', onPageHide)
       removeNative?.()
     }
   }, [nativeApp])
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') backRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    let disposed = false
+    let removeNative: (() => void) | undefined
+    if (nativeApp) {
+      void CapacitorApp.addListener('backButton', () => {
+        backRef.current()
+      }).then((handle) => {
+        if (disposed) {
+          void handle.remove()
+          return
+        }
+        removeNative = () => {
+          void handle.remove()
+        }
+      })
+    }
+    return () => {
+      disposed = true
+      window.removeEventListener('keydown', onKey)
+      removeNative?.()
+    }
+  }, [nativeApp])
+
+  useEffect(() => {
+    if (view !== 'home') return
+    window.scrollTo(0, homeScrollY.current)
+  }, [view])
+
   function switchSubject(next: SubjectId) {
     if (next === subject) return
+    rememberSubjectFilters(subject, { selectedTypes, statusFilter })
     if (sessionRef.current.status === 'active') {
       commitSession(reducePracticeSession(sessionRef.current, { type: 'PAUSE' }))
     }
+    const restored = recallSubjectFilters(next)
     setSubject(next)
     setProgress(loadProgress(next))
     setSync(loadSyncMeta(next))
     setTreePrefs(loadChapterTreePrefs(next))
-    setSelectedTypes([])
-    setStatusFilter('all')
+    setSelectedTypes(restored.selectedTypes)
+    setStatusFilter(restored.statusFilter)
     setView('home')
     const loaded = loadPracticeSession(next)
     sessionRef.current = loaded
@@ -284,7 +337,7 @@ export default function App() {
 
   function beginSession(pool: Question[], mode: PracticeMode) {
     if (pool.length === 0) {
-      showToast(mode === 'wrong' ? '没有错题' : '没有题目')
+      showToast('没有题目')
       return
     }
     const ordered = mode === 'shuffled' ? shuffle(pool) : pool
@@ -307,12 +360,13 @@ export default function App() {
       }),
     )
     setPracticeEpoch((value) => value + 1)
+    if (viewRef.current === 'home') homeScrollY.current = window.scrollY
     setView('practice')
     window.scrollTo(0, 0)
   }
 
   function startPractice(mode: PracticeMode) {
-    beginSession(mode === 'wrong' ? scopedWrong : filtered, mode)
+    beginSession(filtered, mode)
   }
 
   function retrySessionWrong() {
@@ -320,7 +374,7 @@ export default function App() {
     if (!snapshot) return
     const pool = sessionWrongQuestions(snapshot.questions, snapshot.answers, questions)
     commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
-    beginSession(pool, 'wrong')
+    beginSession(pool, 'sequential')
   }
 
   function resumePractice() {
@@ -328,6 +382,7 @@ export default function App() {
     if (resumed.status !== 'active') return
     commitSession(resumed)
     setPracticeEpoch((value) => value + 1)
+    homeScrollY.current = window.scrollY
     setView('practice')
     window.scrollTo(0, 0)
   }
@@ -403,18 +458,23 @@ export default function App() {
         </button>
         {subjectSwitch}
         <SubjectMenu subject={subject} onSwitch={switchSubject} />
-        <div className="row">
-          <button type="button" className="ghost" onClick={() => setDiagnosticsOpen(true)}>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="ghost topbar-action topbar-format"
+            onClick={() => setDiagnosticsOpen(true)}
+            aria-label={warnings.length ? `格式，${warnings.length} 个问题` : '格式'}
+          >
             <Icon name="check-list" size={18} />
-            格式
+            <span className="topbar-action-label">格式</span>
             {warnings.length ? <span className="warn-badge">{warnings.length}</span> : null}
           </button>
           <button type="button" className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
-          <button type="button" className="ghost" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="ghost topbar-action" onClick={() => setSettingsOpen(true)} aria-label="设置">
             <Icon name="settings" size={18} />
-            设置
+            <span className="topbar-action-label">设置</span>
           </button>
         </div>
       </header>
@@ -424,9 +484,8 @@ export default function App() {
           questions={questions}
           settings={settings}
           progress={progress}
-          wrongCount={scopedWrong.length}
+          matchedCount={filtered.length}
           sync={settings.source === 'demo' ? { ...EMPTY_SYNC, fileCount: files.length, questionCount: questions.length } : sync}
-          warningsCount={warnings.length}
           subject={subject}
           selectedTypes={selectedTypes}
           statusFilter={statusFilter}
@@ -434,9 +493,22 @@ export default function App() {
           chapterTree={chapterTree}
           expandedIds={prunedTree.expanded}
           onToggleType={(type) =>
-            setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
+            setSelectedTypes((prev) => {
+              const next = prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
+              rememberSubjectFilters(subject, { selectedTypes: next, statusFilter })
+              return next
+            })
           }
-          onStatusFilter={setStatusFilter}
+          onStatusFilter={(status) => {
+            setStatusFilter(status)
+            rememberSubjectFilters(subject, { selectedTypes, statusFilter: status })
+          }}
+          onClearFilters={() => {
+            setSelectedTypes([])
+            setStatusFilter('all')
+            rememberSubjectFilters(subject, { selectedTypes: [], statusFilter: 'all' })
+            setTreePrefs((prev) => ({ ...prev, selected: [] }))
+          }}
           onToggleSelect={(filePaths) =>
             setTreePrefs((prev) => ({
               ...prev,
@@ -465,15 +537,9 @@ export default function App() {
               : null
           }
           onSync={(force) => void handleSync(force)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenDiagnostics={() => setDiagnosticsOpen(true)}
         />
       ) : (
         <>
-          <div className="practice-subject">
-            <span className="practice-brand">刷题本</span>
-            <SubjectMenu subject={subject} onSwitch={switchSubject} />
-          </div>
           <Practice
             key={practiceEpoch}
             questions={session.questions}
@@ -516,6 +582,7 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={settings}
+        subject={subject}
         onClose={() => setSettingsOpen(false)}
         onSave={(next) => {
           setSettings(next)
@@ -551,31 +618,33 @@ export default function App() {
         showUpdateCheck={nativeApp}
         onCheckUpdate={() => void checkForUpdate()}
         onImport={(file) => {
-          void file.text().then((raw) => {
-            try {
-              const data = importBackup(raw)
-              if (data.progressBySubject) {
-                for (const item of SUBJECTS) {
-                  const next = data.progressBySubject[item.id]
-                  if (next) saveProgress(item.id, next)
+          if (file.size > MAX_BACKUP_BYTES) {
+            showToast('导入失败')
+            return
+          }
+          void file
+            .text()
+            .then((raw) => {
+              try {
+                const data = importBackup(raw)
+                if (data.progressBySubject) {
+                  for (const item of SUBJECTS) {
+                    const next = data.progressBySubject[item.id]
+                    if (next) saveProgress(item.id, next)
+                  }
+                  setProgress(data.progressBySubject[subject] ?? progress)
+                } else if (data.progress) {
+                  setProgress(data.progress)
                 }
-                setProgress(data.progressBySubject[subject] ?? progress)
-              } else if (data.progress) {
-                setProgress({ ...progress, ...data.progress })
+                if (data.settings) {
+                  setSettings((prev) => ({ ...data.settings!, token: prev.token }))
+                }
+                showToast('已导入进度')
+              } catch {
+                showToast('导入失败')
               }
-              if (data.settings) {
-                setSettings((prev) => ({
-                  ...prev,
-                  ...data.settings,
-                  token: prev.token,
-                  subjects: { ...prev.subjects, ...data.settings?.subjects },
-                }))
-              }
-              showToast('已导入进度')
-            } catch {
-              showToast('导入失败')
-            }
-          })
+            })
+            .catch(() => showToast('导入失败'))
         }}
       />
 
