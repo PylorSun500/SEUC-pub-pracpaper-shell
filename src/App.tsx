@@ -27,6 +27,7 @@ import {
   EMPTY_SYNC,
   exportBackup,
   importBackup,
+  MAX_BACKUP_BYTES,
   hydratePracticeSession,
   loadChapterTreePrefs,
   loadPracticeSession,
@@ -243,17 +244,23 @@ export default function App() {
     const onPageHide = () => persistSession()
     document.addEventListener('visibilitychange', onHidden)
     window.addEventListener('pagehide', onPageHide)
+    let disposed = false
     let removeNative: (() => void) | undefined
     if (nativeApp) {
       void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) persistSession()
       }).then((handle) => {
+        if (disposed) {
+          void handle.remove()
+          return
+        }
         removeNative = () => {
           void handle.remove()
         }
       })
     }
     return () => {
+      disposed = true
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('pagehide', onPageHide)
       removeNative?.()
@@ -265,17 +272,23 @@ export default function App() {
       if (event.key === 'Escape') backRef.current()
     }
     window.addEventListener('keydown', onKey)
+    let disposed = false
     let removeNative: (() => void) | undefined
     if (nativeApp) {
       void CapacitorApp.addListener('backButton', () => {
         backRef.current()
       }).then((handle) => {
+        if (disposed) {
+          void handle.remove()
+          return
+        }
         removeNative = () => {
           void handle.remove()
         }
       })
     }
     return () => {
+      disposed = true
       window.removeEventListener('keydown', onKey)
       removeNative?.()
     }
@@ -605,31 +618,33 @@ export default function App() {
         showUpdateCheck={nativeApp}
         onCheckUpdate={() => void checkForUpdate()}
         onImport={(file) => {
-          void file.text().then((raw) => {
-            try {
-              const data = importBackup(raw)
-              if (data.progressBySubject) {
-                for (const item of SUBJECTS) {
-                  const next = data.progressBySubject[item.id]
-                  if (next) saveProgress(item.id, next)
+          if (file.size > MAX_BACKUP_BYTES) {
+            showToast('导入失败')
+            return
+          }
+          void file
+            .text()
+            .then((raw) => {
+              try {
+                const data = importBackup(raw)
+                if (data.progressBySubject) {
+                  for (const item of SUBJECTS) {
+                    const next = data.progressBySubject[item.id]
+                    if (next) saveProgress(item.id, next)
+                  }
+                  setProgress(data.progressBySubject[subject] ?? progress)
+                } else if (data.progress) {
+                  setProgress(data.progress)
                 }
-                setProgress(data.progressBySubject[subject] ?? progress)
-              } else if (data.progress) {
-                setProgress({ ...progress, ...data.progress })
+                if (data.settings) {
+                  setSettings((prev) => ({ ...data.settings!, token: prev.token }))
+                }
+                showToast('已导入进度')
+              } catch {
+                showToast('导入失败')
               }
-              if (data.settings) {
-                setSettings((prev) => ({
-                  ...prev,
-                  ...data.settings,
-                  token: prev.token,
-                  subjects: { ...prev.subjects, ...data.settings?.subjects },
-                }))
-              }
-              showToast('已导入进度')
-            } catch {
-              showToast('导入失败')
-            }
-          })
+            })
+            .catch(() => showToast('导入失败'))
         }}
       />
 

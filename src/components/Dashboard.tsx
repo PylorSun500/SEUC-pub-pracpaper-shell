@@ -122,6 +122,13 @@ export function Dashboard({
     setQuery('')
   }, [chapterTree])
 
+  useEffect(() => {
+    return () => {
+      if (holdTimer.current) window.clearTimeout(holdTimer.current)
+      if (holdFrame.current) window.cancelAnimationFrame(holdFrame.current)
+    }
+  }, [])
+
   function clearHold() {
     if (holdTimer.current) window.clearTimeout(holdTimer.current)
     if (holdFrame.current) window.cancelAnimationFrame(holdFrame.current)

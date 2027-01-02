@@ -49,8 +49,18 @@ async function githubFetch<T>(url: string, token: string): Promise<T> {
   if (response.status === 401) {
     throw new GitHubError('令牌无效', 401)
   }
-  if (response.status === 403) {
-    throw new GitHubError('需要仓库只读权限', 403)
+  if (response.status === 403 || response.status === 429) {
+    const remaining = response.headers.get('x-ratelimit-remaining')
+    let detail = ''
+    try {
+      const body = (await response.clone().json()) as { message?: string }
+      detail = typeof body.message === 'string' ? body.message : ''
+    } catch {
+      detail = ''
+    }
+    const rateLimited = response.status === 429 || remaining === '0' || /rate limit/i.test(detail)
+    if (rateLimited) throw new GitHubError('GitHub 请求过于频繁，请稍后再试', response.status)
+    if (response.status === 403) throw new GitHubError('需要仓库只读权限', 403)
   }
   if (response.status === 404) {
     throw new GitHubError('找不到仓库', 404)
