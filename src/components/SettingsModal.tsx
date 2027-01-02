@@ -59,18 +59,16 @@ export function SettingsModal({
   return (
     <div className="overlay" onClick={onClose} role="presentation">
       <div
-        className="modal"
+        className="modal settings-modal"
         role="dialog"
         aria-labelledby="settings-title"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="modal-head">
-          <h2 id="settings-title">连接题库</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭连接题库">
-            <Icon name="close" size={18} />
-          </button>
+          <h2 id="settings-title">设置</h2>
         </header>
 
+        <div className="modal-body">
         <section className="stack">
           <h3>题库来源</h3>
           <div className="segmented">
@@ -235,6 +233,7 @@ export function SettingsModal({
             导入会覆盖当前进度
           </p>
         </section>
+        </div>
 
         <footer className="modal-foot">
           <button type="button" className="ghost" onClick={onClose}>
