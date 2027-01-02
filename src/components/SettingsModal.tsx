@@ -237,7 +237,7 @@ export function SettingsModal({
 
         <footer className="modal-foot">
           <button type="button" className="ghost" onClick={onClose}>
-            关闭
+            取消
           </button>
           <button
             type="button"

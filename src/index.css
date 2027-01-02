@@ -631,6 +631,8 @@ svg[aria-hidden='true'] {
 .settings-modal .modal-foot {
   flex: 0 0 auto;
   align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
   padding: 12px 18px calc(12px + var(--safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line);
   background: var(--card);
@@ -641,7 +643,14 @@ svg[aria-hidden='true'] {
   justify-content: center;
   line-height: 1;
   min-height: calc(22px + 1.55em);
-  padding: 10px 14px;
+  min-width: 88px;
+  padding: 10px 16px;
+}
+@media (max-width: 640px) {
+  .settings-modal .modal-foot button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 .overlay-drawer { place-items: stretch; justify-items: end; padding: 0; }
 .drawer {
