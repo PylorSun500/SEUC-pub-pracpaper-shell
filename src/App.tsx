@@ -18,6 +18,8 @@ import {
 } from './lib/practiceSessionMachine'
 import { shuffleSessionOptions } from './lib/shuffleOptions'
 import { buildHomePracticePool, sessionWrongQuestions } from './lib/practicePool'
+import { closeTopOverlay, hasOverlay, resolveBackAction } from './lib/backStack'
+import { recallSubjectFilters, rememberSubjectFilters } from './lib/filterMemory'
 import { buildChapterTree, folderIds, pruneTreePrefs, toggleNodeSelection } from './lib/chapterTree'
 import { collectBankWarnings } from './parser/parseMarkdown'
 import { loadCachedBank, resetQuestionCache, syncQuestionBank } from './lib/sync'
@@ -70,8 +72,8 @@ export default function App() {
   const [updateBusy, setUpdateBusy] = useState(false)
   const nativeApp = Capacitor.isNativePlatform()
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
-  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([])
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>(() => recallSubjectFilters(loadSubjectId()).selectedTypes)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => recallSubjectFilters(loadSubjectId()).statusFilter)
   const [treePrefs, setTreePrefs] = useState(() => loadChapterTreePrefs(loadSubjectId()))
   const [view, setView] = useState<View>('home')
   const [sessionState, setSessionState] = useState<PracticeSessionState>(() => hydratePracticeSession(loadSubjectId()))
@@ -79,8 +81,12 @@ export default function App() {
   const subjectRef = useRef(subject)
   const [toast, setToast] = useState('')
   const [practiceEpoch, setPracticeEpoch] = useState(0)
+  const homeScrollY = useRef(0)
+  const viewRef = useRef<View>('home')
+  const backRef = useRef<() => void>(() => {})
   sessionRef.current = sessionState
   subjectRef.current = subject
+  viewRef.current = view
   const session = sessionState.status === 'active' ? sessionState.snapshot : null
 
   useTheme(settings.theme)
@@ -206,6 +212,30 @@ export default function App() {
     persistSession()
   }
 
+  function handleBack() {
+    const snapshot = sessionRef.current.snapshot
+    const action = resolveBackAction({
+      overlayOpen: hasOverlay(),
+      practiceActive: viewRef.current === 'practice' && sessionRef.current.status === 'active',
+      summaryOpen: viewRef.current === 'practice' && Boolean(snapshot?.done),
+    })
+    if (action === 'close-overlay') {
+      closeTopOverlay()
+      return
+    }
+    if (action === 'leave-summary') {
+      commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
+      setView('home')
+      return
+    }
+    if (action === 'pause-practice') {
+      flushSession()
+      return
+    }
+    if (nativeApp) void CapacitorApp.exitApp()
+  }
+  backRef.current = handleBack
+
   useEffect(() => {
     const onHidden = () => {
       if (document.visibilityState === 'hidden') persistSession()
@@ -230,17 +260,45 @@ export default function App() {
     }
   }, [nativeApp])
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') backRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    let removeNative: (() => void) | undefined
+    if (nativeApp) {
+      void CapacitorApp.addListener('backButton', () => {
+        backRef.current()
+      }).then((handle) => {
+        removeNative = () => {
+          void handle.remove()
+        }
+      })
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      removeNative?.()
+    }
+  }, [nativeApp])
+
+  useEffect(() => {
+    if (view !== 'home') return
+    window.scrollTo(0, homeScrollY.current)
+  }, [view])
+
   function switchSubject(next: SubjectId) {
     if (next === subject) return
+    rememberSubjectFilters(subject, { selectedTypes, statusFilter })
     if (sessionRef.current.status === 'active') {
       commitSession(reducePracticeSession(sessionRef.current, { type: 'PAUSE' }))
     }
+    const restored = recallSubjectFilters(next)
     setSubject(next)
     setProgress(loadProgress(next))
     setSync(loadSyncMeta(next))
     setTreePrefs(loadChapterTreePrefs(next))
-    setSelectedTypes([])
-    setStatusFilter('all')
+    setSelectedTypes(restored.selectedTypes)
+    setStatusFilter(restored.statusFilter)
     setView('home')
     const loaded = loadPracticeSession(next)
     sessionRef.current = loaded
@@ -289,6 +347,7 @@ export default function App() {
       }),
     )
     setPracticeEpoch((value) => value + 1)
+    if (viewRef.current === 'home') homeScrollY.current = window.scrollY
     setView('practice')
     window.scrollTo(0, 0)
   }
@@ -310,6 +369,7 @@ export default function App() {
     if (resumed.status !== 'active') return
     commitSession(resumed)
     setPracticeEpoch((value) => value + 1)
+    homeScrollY.current = window.scrollY
     setView('practice')
     window.scrollTo(0, 0)
   }
@@ -420,12 +480,20 @@ export default function App() {
           chapterTree={chapterTree}
           expandedIds={prunedTree.expanded}
           onToggleType={(type) =>
-            setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
+            setSelectedTypes((prev) => {
+              const next = prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
+              rememberSubjectFilters(subject, { selectedTypes: next, statusFilter })
+              return next
+            })
           }
-          onStatusFilter={setStatusFilter}
+          onStatusFilter={(status) => {
+            setStatusFilter(status)
+            rememberSubjectFilters(subject, { selectedTypes, statusFilter: status })
+          }}
           onClearFilters={() => {
             setSelectedTypes([])
             setStatusFilter('all')
+            rememberSubjectFilters(subject, { selectedTypes: [], statusFilter: 'all' })
             setTreePrefs((prev) => ({ ...prev, selected: [] }))
           }}
           onToggleSelect={(filePaths) =>
@@ -459,10 +527,6 @@ export default function App() {
         />
       ) : (
         <>
-          <div className="practice-subject">
-            <span className="practice-brand">刷题本</span>
-            <SubjectMenu subject={subject} onSwitch={switchSubject} />
-          </div>
           <Practice
             key={practiceEpoch}
             questions={session.questions}
