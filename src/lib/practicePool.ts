@@ -1,4 +1,4 @@
-import type { PracticeMode, ProgressState, Question, QuestionType, StatusFilter } from '../types'
+import type { ProgressState, Question, QuestionType, StatusFilter } from '../types'
 import { typeFiltersFor, type SubjectId } from './subjects'
 import type { SessionAnswer } from './practiceSessionMachine'
 
@@ -13,7 +13,6 @@ export function activeTypeFilters(subject: SubjectId, selectedTypes: QuestionTyp
 export function buildHomePracticePool(
   questions: Question[],
   options: {
-    mode: PracticeMode
     subject: SubjectId
     selectedPaths: string[]
     selectedTypes: QuestionType[]
@@ -25,13 +24,6 @@ export function buildHomePracticePool(
   return questions.filter((question) => {
     if (!questionInChapterScope(question, options.selectedPaths)) return false
     if (types.length && !types.includes(question.type)) return false
-
-    if (options.mode === 'wrong') {
-      if (!options.progress.wrongIds.includes(question.id)) return false
-      if (options.statusFilter === 'bookmarked' && !options.progress.bookmarkIds.includes(question.id)) return false
-      return true
-    }
-
     if (options.statusFilter === 'unseen' && options.progress.records[question.id]) return false
     if (options.statusFilter === 'wrong' && !options.progress.wrongIds.includes(question.id)) return false
     if (options.statusFilter === 'bookmarked' && !options.progress.bookmarkIds.includes(question.id)) return false

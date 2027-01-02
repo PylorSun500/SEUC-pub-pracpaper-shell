@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { normalizePracticeMode } from '../types'
 import type { ProgressState, Question } from '../types'
 import { buildHomePracticePool, sessionWrongQuestions } from './practicePool'
 
@@ -36,41 +37,35 @@ const progress: Pick<ProgressState, 'records' | 'wrongIds' | 'bookmarkIds'> = {
   bookmarkIds: ['a-single', 'b-judge'],
 }
 
-describe('home wrong practice pool', () => {
-  it('keeps wrong questions inside the selected chapter and type', () => {
+describe('home practice pool', () => {
+  it('keeps wrong-status questions inside the selected chapter and type', () => {
     const pool = buildHomePracticePool(questions, {
-      mode: 'wrong',
       subject: 'it',
       selectedPaths: ['章一/a.md'],
       selectedTypes: ['single'],
-      statusFilter: 'all',
+      statusFilter: 'wrong',
       progress,
     })
     expect(pool.map((item) => item.id)).toEqual(['a-single'])
   })
 
-  it('still finds wrong questions when the status filter is unseen', () => {
+  it('intersects bookmarked status with the current chapter scope', () => {
     const pool = buildHomePracticePool(questions, {
-      mode: 'wrong',
       subject: 'it',
-      selectedPaths: ['章一/a.md'],
-      selectedTypes: ['single'],
-      statusFilter: 'unseen',
-      progress,
-    })
-    expect(pool.map((item) => item.id)).toEqual(['a-single'])
-  })
-
-  it('intersects wrong questions with the bookmarked status filter', () => {
-    const pool = buildHomePracticePool(questions, {
-      mode: 'wrong',
-      subject: 'it',
-      selectedPaths: [],
+      selectedPaths: ['章二/b.md'],
       selectedTypes: [],
       statusFilter: 'bookmarked',
       progress,
     })
-    expect(pool.map((item) => item.id)).toEqual(['a-single', 'b-judge'])
+    expect(pool.map((item) => item.id)).toEqual(['b-judge'])
+  })
+})
+
+describe('legacy practice mode', () => {
+  it('falls back to sequential when persisted state still says wrong', () => {
+    expect(normalizePracticeMode('wrong')).toBe('sequential')
+    expect(normalizePracticeMode('shuffled')).toBe('shuffled')
+    expect(normalizePracticeMode('study')).toBe('study')
   })
 })
 

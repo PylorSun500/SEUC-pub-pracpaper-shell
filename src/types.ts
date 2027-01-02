@@ -46,7 +46,12 @@ export type ParsedFile = {
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type FeedbackMode = 'instant' | 'submit'
 export type SourceMode = 'demo' | 'github'
-export type PracticeMode = 'sequential' | 'shuffled' | 'wrong' | 'study'
+export type PracticeMode = 'sequential' | 'shuffled' | 'study'
+
+export function normalizePracticeMode(mode: string | undefined): PracticeMode {
+  if (mode === 'shuffled' || mode === 'study') return mode
+  return 'sequential'
+}
 export type StatusFilter = 'all' | 'unseen' | 'wrong' | 'bookmarked'
 
 export type RepoSettings = {
