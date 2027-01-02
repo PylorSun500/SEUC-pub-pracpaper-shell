@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PracticeSnapshot, SessionAnswer } from '../lib/practiceSessionMachine'
 import { gradeQuestion } from '../lib/grade'
 import { blanksForQuestion } from '../lib/fillBlanks'
+import { practiceClickAllowed } from '../lib/practiceInputGate'
 import type { FeedbackMode, PracticeMode, ProgressState, Question } from '../types'
 import { TYPE_LABEL } from '../types'
 import { Icon } from './Icon'
@@ -56,6 +57,12 @@ export function Practice({
   const [navOpen, setNavOpen] = useState(false)
   const [done, setDone] = useState(initial?.done ?? false)
   const skipRestore = useRef(Boolean(initial))
+  const mountedAt = useRef(Date.now())
+  const freshPointerDown = useRef(false)
+
+  function inputAllowed() {
+    return practiceClickAllowed(mountedAt.current, Date.now(), freshPointerDown.current)
+  }
 
   const question = questions[index]
   const study = mode === 'study'
@@ -146,6 +153,7 @@ export function Practice({
   }
 
   function submit(given: string) {
+    if (!inputAllowed()) return
     if (!question || revealed) return
     const result = gradeQuestion(question, given)
     const next: SessionAnswer = {
@@ -173,7 +181,7 @@ export function Practice({
   }
 
   function chooseOption(key: string) {
-    if (revealed) return
+    if (!inputAllowed() || revealed) return
     if (question.type === 'multiple') {
       toggleMulti(key)
       return
@@ -195,6 +203,7 @@ export function Practice({
   const primaryDisabled = !revealed && !needsSubmit
 
   function runPrimary() {
+    if (!inputAllowed()) return
     if (!revealed && needsSubmit) {
       submitCurrent()
       return
@@ -247,7 +256,12 @@ export function Practice({
   const givenLetters = (current?.given ?? (question.type === 'multiple' ? multi.join('') : draft)).toUpperCase()
 
   return (
-    <div className="page practice-page">
+    <div
+      className="page practice-page"
+      onPointerDown={() => {
+        freshPointerDown.current = true
+      }}
+    >
       <div className="practice-top">
         <button type="button" className="ghost" onClick={onExit}>
           <Icon name="exit" size={18} />
@@ -265,9 +279,8 @@ export function Practice({
           <Icon name="grid" size={18} />
           题号
         </button>
-        <button type="button" className="ghost mobile-settings" onClick={onOpenSettings}>
+        <button type="button" className="ghost mobile-settings" onClick={onOpenSettings} aria-label="设置">
           <Icon name="settings" size={18} />
-          题库
         </button>
       </div>
 
@@ -362,7 +375,10 @@ export function Practice({
                   key={value}
                   type="button"
                   className={`judge ${selected ? 'selected' : ''} ${isAnswer ? 'correct' : ''} ${isWrongPick ? 'wrong' : ''}`}
-                  onClick={() => submit(value)}
+                  onClick={() => {
+                    if (!inputAllowed()) return
+                    submit(value)
+                  }}
                 >
                   {isAnswer ? <Icon name="check" size={18} /> : null}
                   {isWrongPick ? <Icon name="cross" size={18} /> : null}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { countTreeNodes, filterTreeForSearch, type ChapterTreeNode } from '../lib/chapterTree'
 import { typeFiltersFor, type SubjectId } from '../lib/subjects'
 import type {
@@ -105,6 +105,7 @@ export function Dashboard({
   const holdFrame = useRef<number | null>(null)
   const holdStart = useRef<{ x: number; y: number; at: number } | null>(null)
   const holdFired = useRef(false)
+  const suppressClickRef = useRef(false)
   const overall = statsFor(questions, progress)
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
   const typeFilters = typeFiltersFor(subject)
@@ -151,6 +152,7 @@ export function Dashboard({
 
   function onContinuePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     holdFired.current = false
+    suppressClickRef.current = false
     holdStart.current = { x: event.clientX, y: event.clientY, at: performance.now() }
     const tick = () => {
       const start = holdStart.current
@@ -162,6 +164,7 @@ export function Dashboard({
     holdFrame.current = window.requestAnimationFrame(tick)
     holdTimer.current = window.setTimeout(() => {
       holdFired.current = true
+      suppressClickRef.current = true
       clearHold()
       onDiscardSession()
     }, 2000)
@@ -170,13 +173,24 @@ export function Dashboard({
   function onContinuePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
     const start = holdStart.current
     if (!start) return
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) clearHold()
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) {
+      suppressClickRef.current = true
+      clearHold()
+    }
   }
 
   function onContinuePointerUp() {
-    const fired = holdFired.current
     clearHold()
-    if (!fired) onResume()
+  }
+
+  function onContinueClick(event: ReactMouseEvent<HTMLButtonElement>) {
+    if (suppressClickRef.current || holdFired.current) {
+      event.preventDefault()
+      suppressClickRef.current = false
+      holdFired.current = false
+      return
+    }
+    onResume()
   }
 
   return (
@@ -235,6 +249,7 @@ export function Dashboard({
               onPointerUp={onContinuePointerUp}
               onPointerCancel={clearHold}
               onPointerLeave={clearHold}
+              onClick={onContinueClick}
               onContextMenu={(event) => event.preventDefault()}
             >
               <span className="continue-fill" style={{ width: `${holdProgress * 100}%` }} />
