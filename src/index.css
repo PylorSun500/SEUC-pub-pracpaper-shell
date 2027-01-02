@@ -163,24 +163,6 @@ input, textarea, select, .stem, .case-box, .step-list, .option-text, .feedback-b
   text-box-edge: cap alphabetic;
   text-box: trim-both cap alphabetic;
 }
-/* text-box trim applies to block containers. Text-only controls leave flex so the trimmed glyphs can center. */
-.primary:not(:has(svg)),
-.ghost:not(:has(svg)),
-.chip,
-.judge:not(:has(svg)),
-.mode-pill,
-.segmented button {
-  display: inline-block;
-  text-align: center;
-}
-.btn-label,
-.continue-label,
-.topbar-action-label {
-  line-height: 1;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
-  text-box: trim-both cap alphabetic;
-}
 .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .ghost, .icon-btn { background: var(--fill); }
 .ghost.compact { padding: 6px 10px; font-size: 0.86rem; }
@@ -200,8 +182,9 @@ input, textarea, select, .stem, .case-box, .step-list, .option-text, .feedback-b
 .chip-row { gap: var(--space-3) var(--space-2); }
 .segmented, .mode-row { gap: var(--space-2); }
 .segmented button, .mode-pill {
-  display: inline-block;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--touch-min);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
@@ -712,10 +695,6 @@ input, select, textarea {
   min-height: var(--btn-h);
   min-width: 88px;
   padding: 10px var(--space-4);
-}
-.action-bar button:not(:has(svg)) {
-  display: inline-block;
-  text-align: center;
 }
 .action-bar-fixed { display: none; }
 @media (min-width: 800px) {
