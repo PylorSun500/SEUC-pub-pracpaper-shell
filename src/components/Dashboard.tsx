@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { countTreeNodes, filterTreeForSearch, type ChapterTreeNode } from '../lib/chapterTree'
+import { countTreeNodes, filterTreeForSearch, statsForQuestions, type ChapterTreeNode } from '../lib/chapterTree'
 import { typeFiltersFor, type SubjectId } from '../lib/subjects'
 import type {
   AppSettings,
@@ -20,9 +20,8 @@ type Props = {
   questions: Question[]
   settings: AppSettings
   progress: ProgressState
-  wrongCount: number
+  matchedCount: number
   sync: SyncMeta
-  warningsCount: number
   subject: SubjectId
   selectedTypes: QuestionType[]
   statusFilter: StatusFilter
@@ -31,6 +30,7 @@ type Props = {
   expandedIds: string[]
   onToggleType: (type: QuestionType) => void
   onStatusFilter: (status: StatusFilter) => void
+  onClearFilters: () => void
   onToggleSelect: (filePaths: string[]) => void
   onToggleExpand: (id: string) => void
   onClearSelection: () => void
@@ -42,8 +42,6 @@ type Props = {
   onToggleShuffle: () => void
   resumeProgress: { current: number; total: number } | null
   onSync: (force: boolean) => void
-  onOpenSettings: () => void
-  onOpenDiagnostics: () => void
 }
 
 const STATUSES: { id: StatusFilter; label: string }[] = [
@@ -55,27 +53,23 @@ const STATUSES: { id: StatusFilter; label: string }[] = [
 const MODES: { id: PracticeMode; label: string }[] = [
   { id: 'sequential', label: '顺序' },
   { id: 'shuffled', label: '乱序' },
-  { id: 'wrong', label: '错题' },
   { id: 'study', label: '背题' },
 ]
 
-function statsFor(questions: Question[], progress: ProgressState) {
-  const practiced = questions.filter((item) => progress.records[item.id]).length
-  const correct = questions.filter((item) => progress.records[item.id]?.correct).length
-  return {
-    total: questions.length,
-    practiced,
-    accuracy: practiced ? Math.round((correct / practiced) * 100) : 0,
-  }
+function syncStatusLabel(settings: AppSettings, sync: SyncMeta): string {
+  if (settings.source === 'demo') return '示例题库'
+  if (sync.status === 'syncing') return '读取中'
+  if (sync.status === 'error') return sync.message || '读取失败'
+  if (sync.lastSyncedAt) return '已同步'
+  return '未读取'
 }
 
 export function Dashboard({
   questions,
   settings,
   progress,
-  wrongCount,
+  matchedCount,
   sync,
-  warningsCount,
   subject,
   selectedTypes,
   statusFilter,
@@ -84,6 +78,7 @@ export function Dashboard({
   expandedIds,
   onToggleType,
   onStatusFilter,
+  onClearFilters,
   onToggleSelect,
   onToggleExpand,
   onClearSelection,
@@ -95,20 +90,18 @@ export function Dashboard({
   onToggleShuffle,
   resumeProgress,
   onSync,
-  onOpenSettings,
-  onOpenDiagnostics,
 }: Props) {
   const [mode, setMode] = useState<PracticeMode>('sequential')
   const [query, setQuery] = useState('')
   const [confirmNew, setConfirmNew] = useState(false)
-  const [pendingMode, setPendingMode] = useState<PracticeMode>('sequential')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [holdProgress, setHoldProgress] = useState(0)
   const holdTimer = useRef<number | null>(null)
   const holdFrame = useRef<number | null>(null)
   const holdStart = useRef<{ x: number; y: number; at: number } | null>(null)
-  const holdFired = useRef(false)
   const suppressClickRef = useRef(false)
-  const overall = statsFor(questions, progress)
+  const overall = statsForQuestions(questions, progress)
+  const wrongCount = questions.filter((item) => progress.wrongIds.includes(item.id)).length
   const nodeCount = useMemo(() => countTreeNodes(chapterTree), [chapterTree])
   const typeFilters = typeFiltersFor(subject)
   const showTypeFilters = typeFilters.length > 0
@@ -120,6 +113,10 @@ export function Dashboard({
   const visibleTree = searchResult?.nodes ?? chapterTree
   const visibleExpanded = searchResult?.expanded ?? expandedIds
   const selectedSectionCount = selectedSections.length
+  const filtersActive = selectedTypes.length > 0 || statusFilter !== 'all' || selectedSectionCount > 0
+  const github = settings.source === 'github'
+  const syncing = sync.status === 'syncing'
+  const statusLabel = syncStatusLabel(settings, sync)
 
   useEffect(() => {
     setQuery('')
@@ -134,29 +131,27 @@ export function Dashboard({
     setHoldProgress(0)
   }
 
-  function requestStart(next: PracticeMode) {
+  function requestStart() {
+    if (matchedCount === 0) return
     if (resumeProgress) {
-      setPendingMode(next)
       setConfirmNew(true)
       return
     }
-    onStart(next)
+    onStart(mode)
   }
 
   function onContinuePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
-    holdFired.current = false
     suppressClickRef.current = false
     holdStart.current = { x: event.clientX, y: event.clientY, at: performance.now() }
     const tick = () => {
       const start = holdStart.current
       if (!start) return
-      const progress = Math.min(1, (performance.now() - start.at) / 2000)
-      setHoldProgress(progress)
-      if (progress < 1) holdFrame.current = window.requestAnimationFrame(tick)
+      const progressValue = Math.min(1, (performance.now() - start.at) / 2000)
+      setHoldProgress(progressValue)
+      if (progressValue < 1) holdFrame.current = window.requestAnimationFrame(tick)
     }
     holdFrame.current = window.requestAnimationFrame(tick)
     holdTimer.current = window.setTimeout(() => {
-      holdFired.current = true
       suppressClickRef.current = true
       clearHold()
       onDiscardSession()
@@ -177,118 +172,59 @@ export function Dashboard({
   }
 
   function onContinueClick(event: ReactMouseEvent<HTMLButtonElement>) {
-    if (suppressClickRef.current || holdFired.current) {
+    if (suppressClickRef.current) {
       event.preventDefault()
       suppressClickRef.current = false
-      holdFired.current = false
       return
     }
     onResume()
   }
 
   return (
-    <div className="page">
-      <section className="hero card">
-        <div>
-          <p className="eyebrow">{settings.source === 'demo' ? '示例' : 'GitHub'}</p>
-        </div>
-        <div className="stat-row">
-          <span className="stat-pill">
-            <strong>{overall.total}</strong> 题
-          </span>
-          <span className="stat-pill">
-            正确率 <strong>{overall.accuracy}%</strong>
-          </span>
-          <button type="button" className="stat-btn" onClick={() => requestStart('wrong')}>
-            错题 <strong>{wrongCount}</strong>
-          </button>
-        </div>
-      </section>
-
-      <section className="card home-cta">
-        <h2>开始练习</h2>
-        <div className="mode-row" role="tablist" aria-label="练习顺序">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={mode === item.id ? 'mode-pill active' : 'mode-pill'}
-              onClick={() => setMode(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="shuffle-toggle"
-            role="switch"
-            aria-checked={settings.shuffleOptions}
-            onClick={onToggleShuffle}
-          >
-            选项打乱
-            <span className={settings.shuffleOptions ? 'switch on' : 'switch'} aria-hidden="true" />
-          </button>
-        </div>
-        {resumeProgress ? (
-          <div className="start-row">
-            <button type="button" className="ghost" onClick={() => requestStart(mode)}>
-              开始练习
-            </button>
-            <button
-              type="button"
-              className="primary continue-btn"
-              onPointerDown={onContinuePointerDown}
-              onPointerMove={onContinuePointerMove}
-              onPointerUp={onContinuePointerUp}
-              onPointerCancel={clearHold}
-              onPointerLeave={clearHold}
-              onClick={onContinueClick}
-              onContextMenu={(event) => event.preventDefault()}
-            >
-              <span className="continue-fill" style={{ width: `${holdProgress * 100}%` }} />
-              <span className="continue-label">
-                继续练习 · {resumeProgress.current}/{resumeProgress.total}
-              </span>
+    <div className={`page home-page${resumeProgress ? ' has-paused-session' : ''}`}>
+      <section className="card bank-row">
+        <div className="bank-row-info">
+          <div className="bank-row-main">
+            <p className="bank-source">{settings.source === 'demo' ? '示例' : 'GitHub'}</p>
+            <p className={`bank-status${sync.status === 'error' ? ' is-error' : ''}`}>{statusLabel}</p>
+          </div>
+          <div className="bank-stats">
+            <span>{overall.total} 题</span>
+            <span aria-hidden="true">·</span>
+            <span>正确率 {overall.accuracy}%</span>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="text-btn" onClick={() => onStatusFilter('wrong')}>
+              错题 {wrongCount}
             </button>
           </div>
-        ) : (
-          <button type="button" className="primary" onClick={() => onStart(mode)}>
-            开始练习
+        </div>
+        <div className="bank-actions">
+          <button
+            type="button"
+            className="ghost compact"
+            disabled={!github || syncing}
+            onClick={() => onSync(false)}
+          >
+            <Icon name="sync" size={16} />
+            {syncing ? '读取中' : '同步'}
           </button>
-        )}
+          {github ? (
+            <button type="button" className="ghost compact" disabled={syncing} onClick={() => onSync(true)}>
+              重新读取
+            </button>
+          ) : null}
+        </div>
       </section>
 
-      {confirmNew ? (
-        <ModalSheet
-          position="center"
-          compact
-          title="新开练习"
-          titleId="new-practice-title"
-          onClose={() => setConfirmNew(false)}
-          footer={
-            <ActionBar variant="sheet">
-              <button type="button" className="ghost" onClick={() => setConfirmNew(false)}>
-                取消
-              </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setConfirmNew(false)
-                  onStart(pendingMode)
-                }}
-              >
-                新开练习
-              </button>
-            </ActionBar>
-          }
-        >
-          <p className="confirm-copy">当前练习将作废</p>
-        </ModalSheet>
-      ) : null}
-
       <section className="card filter-card">
-        <h2>筛选</h2>
+        <div className="filter-head">
+          <h2>筛选与练习方式</h2>
+          {filtersActive ? (
+            <button type="button" className="text-btn" onClick={onClearFilters}>
+              清空筛选
+            </button>
+          ) : null}
+        </div>
         {showTypeFilters ? (
           <div className="chip-row">
             {typeFilters.map((type) => (
@@ -315,44 +251,26 @@ export function Dashboard({
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="card sync-card">
-        <div>
-          <h2>题库</h2>
-          {sync.message ? (
-            <p className="icon-line">
-              <Icon name={sync.status === 'error' ? 'cross' : 'sync'} size={16} />
-              {sync.message}
-            </p>
-          ) : null}
-        </div>
-        <div className="row wrap">
+        <div className="mode-row" role="tablist" aria-label="练习顺序">
+          {MODES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={mode === item.id ? 'mode-pill active' : 'mode-pill'}
+              onClick={() => setMode(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
           <button
             type="button"
-            className="ghost"
-            disabled={settings.source !== 'github' || sync.status === 'syncing'}
-            onClick={() => onSync(false)}
+            className="shuffle-toggle"
+            role="switch"
+            aria-checked={settings.shuffleOptions}
+            onClick={onToggleShuffle}
           >
-            <Icon name="sync" size={18} />
-            {sync.status === 'syncing' ? '读取中' : '读取题库'}
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={settings.source !== 'github' || sync.status === 'syncing'}
-            onClick={() => onSync(true)}
-          >
-            重新读取
-          </button>
-          <button type="button" className="ghost" onClick={onOpenSettings}>
-            <Icon name="settings" size={18} />
-            设置
-          </button>
-          <button type="button" className="ghost" onClick={onOpenDiagnostics}>
-            <Icon name="check-list" size={18} />
-            查看格式
-            {warningsCount ? <span className="warn-badge">{warningsCount}</span> : null}
+            选项打乱
+            <span className={settings.shuffleOptions ? 'switch on' : 'switch'} aria-hidden="true" />
           </button>
         </div>
       </section>
@@ -406,6 +324,104 @@ export function Dashboard({
           onToggleExpand={onToggleExpand}
         />
       </section>
+
+      <div className="home-dock">
+        {resumeProgress ? (
+          <div className="paused-strip">
+            <span>未完成练习</span>
+            <button type="button" className="text-btn" onClick={() => setConfirmDelete(true)}>
+              删除断点
+            </button>
+          </div>
+        ) : null}
+        <ActionBar variant="fixed">
+          {resumeProgress ? (
+            <>
+              <button type="button" className="ghost" onClick={requestStart} disabled={matchedCount === 0}>
+                新开练习
+              </button>
+              <button
+                type="button"
+                className="primary continue-btn"
+                onPointerDown={onContinuePointerDown}
+                onPointerMove={onContinuePointerMove}
+                onPointerUp={onContinuePointerUp}
+                onPointerCancel={clearHold}
+                onPointerLeave={clearHold}
+                onClick={onContinueClick}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                <span className="continue-fill" style={{ width: `${holdProgress * 100}%` }} />
+                <span className="continue-label">
+                  继续练习 · {resumeProgress.current}/{resumeProgress.total}
+                </span>
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary" disabled={matchedCount === 0} onClick={requestStart}>
+              {matchedCount === 0 ? '没有题目' : `开始练习 · ${matchedCount} 题`}
+            </button>
+          )}
+        </ActionBar>
+      </div>
+
+      {confirmNew ? (
+        <ModalSheet
+          position="center"
+          compact
+          title="新开练习"
+          titleId="new-practice-title"
+          onClose={() => setConfirmNew(false)}
+          footer={
+            <ActionBar variant="sheet">
+              <button type="button" className="ghost" onClick={() => setConfirmNew(false)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setConfirmNew(false)
+                  onStart(mode)
+                }}
+              >
+                新开练习
+              </button>
+            </ActionBar>
+          }
+        >
+          <p className="confirm-copy">当前练习将作废</p>
+        </ModalSheet>
+      ) : null}
+
+      {confirmDelete ? (
+        <ModalSheet
+          position="center"
+          compact
+          title="删除断点"
+          titleId="delete-session-title"
+          onClose={() => setConfirmDelete(false)}
+          footer={
+            <ActionBar variant="sheet">
+              <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setConfirmDelete(false)
+                  onDiscardSession()
+                }}
+              >
+                删除断点
+              </button>
+            </ActionBar>
+          }
+        >
+          <p className="confirm-copy">删除后将无法继续这次练习</p>
+        </ModalSheet>
+      ) : null}
     </div>
   )
 }

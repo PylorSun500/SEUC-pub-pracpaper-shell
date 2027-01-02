@@ -42,7 +42,7 @@ import {
   toggleId,
 } from './lib/storage'
 import { AppUpdate } from './native/appUpdate'
-import { SUBJECTS, typeFiltersFor, type SubjectId } from './lib/subjects'
+import { SUBJECTS, type SubjectId } from './lib/subjects'
 import type {
   AppSettings,
   ParsedFile,
@@ -56,11 +56,6 @@ import type {
 import './index.css'
 
 type View = 'home' | 'practice'
-
-function questionSelected(question: Question, selected: string[]): boolean {
-  if (!selected.length) return true
-  return selected.includes(question.filePath)
-}
 
 export default function App() {
   const [subject, setSubject] = useState<SubjectId>(() => loadSubjectId())
@@ -139,22 +134,9 @@ export default function App() {
     settings.theme === 'dark' ||
     (settings.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
-  const filtered = useMemo(() => {
-    return questions.filter((question) => {
-      if (!questionSelected(question, prunedTree.selected)) return false
-      const activeTypes = selectedTypes.filter((type) => typeFiltersFor(subject).includes(type))
-      if (activeTypes.length && !activeTypes.includes(question.type)) return false
-      if (statusFilter === 'unseen' && progress.records[question.id]) return false
-      if (statusFilter === 'wrong' && !progress.wrongIds.includes(question.id)) return false
-      if (statusFilter === 'bookmarked' && !progress.bookmarkIds.includes(question.id)) return false
-      return true
-    })
-  }, [questions, prunedTree.selected, selectedTypes, statusFilter, progress, subject])
-
-  const scopedWrong = useMemo(
+  const filtered = useMemo(
     () =>
       buildHomePracticePool(questions, {
-        mode: 'wrong',
         subject,
         selectedPaths: prunedTree.selected,
         selectedTypes,
@@ -284,7 +266,7 @@ export default function App() {
 
   function beginSession(pool: Question[], mode: PracticeMode) {
     if (pool.length === 0) {
-      showToast(mode === 'wrong' ? '没有错题' : '没有题目')
+      showToast('没有题目')
       return
     }
     const ordered = mode === 'shuffled' ? shuffle(pool) : pool
@@ -312,7 +294,7 @@ export default function App() {
   }
 
   function startPractice(mode: PracticeMode) {
-    beginSession(mode === 'wrong' ? scopedWrong : filtered, mode)
+    beginSession(filtered, mode)
   }
 
   function retrySessionWrong() {
@@ -320,7 +302,7 @@ export default function App() {
     if (!snapshot) return
     const pool = sessionWrongQuestions(snapshot.questions, snapshot.answers, questions)
     commitSession(reducePracticeSession(sessionRef.current, { type: 'COMPLETE' }))
-    beginSession(pool, 'wrong')
+    beginSession(pool, 'sequential')
   }
 
   function resumePractice() {
@@ -403,18 +385,23 @@ export default function App() {
         </button>
         {subjectSwitch}
         <SubjectMenu subject={subject} onSwitch={switchSubject} />
-        <div className="row">
-          <button type="button" className="ghost" onClick={() => setDiagnosticsOpen(true)}>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="ghost topbar-action topbar-format"
+            onClick={() => setDiagnosticsOpen(true)}
+            aria-label={warnings.length ? `格式，${warnings.length} 个问题` : '格式'}
+          >
             <Icon name="check-list" size={18} />
-            格式
+            <span className="topbar-action-label">格式</span>
             {warnings.length ? <span className="warn-badge">{warnings.length}</span> : null}
           </button>
           <button type="button" className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={dark ? '浅色外观' : '深色外观'}>
             <Icon name={dark ? 'sun' : 'moon'} size={18} />
           </button>
-          <button type="button" className="ghost" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="ghost topbar-action" onClick={() => setSettingsOpen(true)} aria-label="设置">
             <Icon name="settings" size={18} />
-            设置
+            <span className="topbar-action-label">设置</span>
           </button>
         </div>
       </header>
@@ -424,9 +411,8 @@ export default function App() {
           questions={questions}
           settings={settings}
           progress={progress}
-          wrongCount={scopedWrong.length}
+          matchedCount={filtered.length}
           sync={settings.source === 'demo' ? { ...EMPTY_SYNC, fileCount: files.length, questionCount: questions.length } : sync}
-          warningsCount={warnings.length}
           subject={subject}
           selectedTypes={selectedTypes}
           statusFilter={statusFilter}
@@ -437,6 +423,11 @@ export default function App() {
             setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
           }
           onStatusFilter={setStatusFilter}
+          onClearFilters={() => {
+            setSelectedTypes([])
+            setStatusFilter('all')
+            setTreePrefs((prev) => ({ ...prev, selected: [] }))
+          }}
           onToggleSelect={(filePaths) =>
             setTreePrefs((prev) => ({
               ...prev,
@@ -465,8 +456,6 @@ export default function App() {
               : null
           }
           onSync={(force) => void handleSync(force)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenDiagnostics={() => setDiagnosticsOpen(true)}
         />
       ) : (
         <>

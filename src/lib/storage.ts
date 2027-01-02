@@ -1,4 +1,4 @@
-import type { AppSettings, ProgressState, SyncMeta } from '../types'
+import { normalizePracticeMode, type AppSettings, type ProgressState, type SyncMeta } from '../types'
 import {
   IDLE_SESSION,
   reducePracticeSession,
@@ -137,7 +137,11 @@ export function loadPracticeSession(subject: SubjectId): PracticeSessionState {
     if (!raw) return IDLE_SESSION
     const stored = JSON.parse(raw) as PracticeSessionState
     if (stored.status !== 'active' && stored.status !== 'paused' && stored.status !== 'idle') return IDLE_SESSION
-    return stored.snapshot ? stored : IDLE_SESSION
+    if (!stored.snapshot) return IDLE_SESSION
+    return {
+      ...stored,
+      snapshot: { ...stored.snapshot, mode: normalizePracticeMode(stored.snapshot.mode) },
+    }
   } catch {
     return IDLE_SESSION
   }
